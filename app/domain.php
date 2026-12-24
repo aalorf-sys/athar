@@ -43,6 +43,7 @@ const DEFAULTS = [
     'w_geo' => '25', 'w_qual' => '25', 'w_pref' => '20', 'w_assess' => '20', 'w_skill' => '10',
     'sla_screen' => '5', 'sla_org' => '5', 'sla_consent' => '3', 'max_noms' => '3',
     'box_lo' => '50', 'box_hi' => '75',
+    'partners' => "المركز الوطني لتنمية القطاع غير الربحي\nصندوق تنمية الموارد البشرية (هدف)\nالأكاديمية الوطنية للقطاع غير الربحي\nمجلس الجمعيات الأهلية",
     'upload_mb' => '5', 'mail_on' => '0', 'mail_from' => '', 'smtp_host' => 'smtp.hostinger.com', 'smtp_port' => '465', 'smtp_pass' => '',
     'elig_saudi' => '1', 'elig_age' => '18', 'elig_gosi' => '1', 'elig_cr' => '1', 'elig_hadaf' => '1',
     'form_herrmann' => '', 'form_disc' => '', 'form_holland' => '',
@@ -71,13 +72,15 @@ function schema(): array {
         'audit' => 'id PK, user_id INT, action S60, entity S40, entity_id INT, detail TEXT, ip S45, created_at S19',
         'settings' => 'id PK, k S80, v TEXT',
         'attempts' => 'id PK, ident S150, ip S45, ok INT, created_at S19',
+        'jobs' => 'id PK, org_id INT, title S150, occupation S150, ctype S20, field S80, place S80, work_mode S40, hours S150, duration S100, seats INT, min_qual S30, exp_years INT, skills TEXT, tasks TEXT, benefits TEXT, pay S100, terms TEXT, closes_at S10, nodisc_at S19, status S20, created_at S19, published_at S19',
+        'job_apps' => 'id PK, job_id INT, org_id INT, ref S20, name S150, mobile S15, email S150, place S80, qual S30, major S150, exp_years INT, about TEXT, status S20, note TEXT, interview_at S16, interview_mode S20, interview_mins INT, interview_place S200, invited_at S19, decided_at S19, user_id INT, consent_at S19, created_at S19, updated_at S19',
         'docs' => 'id PK, kind S40, yr INT, seq INT, ref S60, entity S40, entity_id INT, user_id INT, created_at S19',
     ];
 }
 const INDEXES = [
     'users' => ['mobile', 'email'], 'applicants' => ['user_id', 'status', 'email', 'mobile', 'name_norm'], 'files' => ['owner_id'],
     'opportunities' => ['org_id', 'status'], 'nominations' => ['applicant_id', 'opp_id', 'org_id', 'status'], 'interviews' => ['nomination_id'],
-    'assess_results' => ['applicant_id', 'raw_hash'], 'assess_drafts' => ['applicant_id'], 'notifications' => ['user_id'], 'settings' => ['k'], 'attempts' => ['ident'], 'docs' => ['entity_id'],
+    'assess_results' => ['applicant_id', 'raw_hash'], 'assess_drafts' => ['applicant_id'], 'notifications' => ['user_id'], 'settings' => ['k'], 'attempts' => ['ident'], 'docs' => ['entity_id'], 'jobs' => ['org_id', 'status'], 'job_apps' => ['job_id', 'org_id', 'ref'],
 ];
 function col_ddl(string $def, bool $mysql): string {
     [$name, $type] = explode(' ', trim($def), 2);
@@ -125,9 +128,14 @@ function eligibility_issues(array $d): array {
     if (!in_array($d['qual'] ?? '', QUALS, true)) $r[] = 'يشترط الحصول على الثانوية العامة أو أعلى.';
     if (setting('elig_gosi') === '1' && (int) ($d['gosi'] ?? 0) === 1) $r[] = 'يشترط ألا تكون مسجلًا في التأمينات الاجتماعية.';
     if (setting('elig_cr') === '1' && (int) ($d['cr'] ?? 0) === 1) $r[] = 'يشترط ألا تملك سجلًا تجاريًا.';
-    if (setting('elig_hadaf') === '1' && (int) ($d['hadaf'] ?? 0) === 1) $r[] = 'يشترط ألا يكون قد سبق دعمك من صندوق تنمية الموارد البشرية (هدف).';
+    if (setting('elig_hadaf') === '1' && (int) ($d['hadaf'] ?? 0) === 1) $r[] = 'يشترط ألا يكون قد سبق دعمك من صندوق تنمية الموارد البشرية (هدف) في التدريب أو الدراسة. والاستفادة من «تمهير» لا تمنع التقديم.';
     return $r;
 }
+/** الحالات التي تُفتح فيها المقاييس للمتقدم: من إرسال الطلب فصاعدًا، بالتوازي مع الفرز. */
+const TEST_OPEN = ['pending', 'incomplete', 'eligible', 'assessed', 'nominated', 'prelim', 'interview', 'evaluated', 'accepted'];
+/** تُحجب نتائج المقاييس عن فريق البرنامج حتى يصدر قرار الفرز، كي لا تؤثر فيه. */
+function results_hidden(string $status): bool { return in_array($status, ['pending', 'incomplete'], true); }
+function tests_done(int $aid): int { return (int) val('SELECT COUNT(DISTINCT tool) FROM assess_results WHERE applicant_id=? AND adopted=1', [$aid]); }
 /** المرحلة الفعلية للحالة: القبول يفتح مرحلة الاتفاقيات. */
 function stage_of(string $status): int { return $status === 'draft' ? 0 : ($status === 'accepted' ? 4 : (APP_STATUS[$status][1] ?? 1)); }
 /** إشعار موحد عند تغير حالة المتقدم: نهاية كل مرحلة وبداية التالية. */
@@ -136,6 +144,7 @@ function stage_notify(int $aid, string $old, string $new): void {
     $a = row('SELECT user_id, name FROM applicants WHERE id=?', [$aid]);
     if (!$a) return;
     $link = url('applicant', ['id' => $aid]);
+    $full = tests_done($aid) >= count(TOOLS);
     if ($new === 'assessed' && stage_of($old) === 2) {
         notify((int) $a['user_id'], 'اكتملت مقاييسك المهنية الثلاثة', 'التالي: ترشيحك للفرصة المناسبة.', url('me'));
         notify_staff('اكتملت مقاييس: ' . $a['name'], 'جاهز للمواءمة والترشيح.', $link);
@@ -144,12 +153,12 @@ function stage_notify(int $aid, string $old, string $new): void {
     if ($s1 <= $s0) return;
     $done = $s0 > 0 ? 'اكتملت مرحلة «' . STAGES[$s0] . '» وبدأت ' : 'بدأت ';
     $msg = $done . 'مرحلة «' . STAGES[$s1] . '»';
-    $todo = [1 => 'طلبك لدى فريق البرنامج للفرز.', 2 => 'المطلوب الآن: إكمال المقاييس المهنية الثلاثة.', 3 => 'تابع موعد المقابلة في ترشيحاتك.', 4 => 'سيتواصل معك فريق البرنامج لاستكمال الاتفاقية.'];
+    $todo = [1 => 'طلبك لدى فريق البرنامج للفرز. لا تنتظر النتيجة: ابدأ الآن مقاييسك المهنية الثلاثة.', 2 => $full ? 'مقاييسك مكتملة. التالي: ترشيحك للفرصة المناسبة.' : 'المطلوب الآن: إكمال المقاييس المهنية الثلاثة.', 3 => 'تابع موعد المقابلة في ترشيحاتك.', 4 => 'سيتواصل معك فريق البرنامج لاستكمال الاتفاقية.'];
     notify((int) $a['user_id'], $msg, $todo[$s1] ?? '', url('me'));
     notify_staff($a['name'] . ': ' . $msg, '', $link);
 }
 /** يعيد حساب حالة المتقدم من ترشيحاته ونتائجه. لا يمس حالات المرحلة الأولى ولا الانسحاب. */
-function refresh_applicant(int $id): void {
+function refresh_applicant(int $id, bool $quiet = false): void {
     $a = row('SELECT id, status FROM applicants WHERE id=?', [$id]);
     if (!$a || in_array($a['status'], ['draft', 'pending', 'incomplete', 'ineligible', 'withdrawn'], true)) return;
     $st = array_column(rows('SELECT DISTINCT status FROM nominations WHERE applicant_id=?', [$id]), 'status');
@@ -157,11 +166,11 @@ function refresh_applicant(int $id): void {
     foreach (['accepted', 'evaluated', 'interview', 'prelim'] as $s) if (in_array($s, $st, true)) { $new = $s; break; }
     if ($new === 'eligible') {
         if (array_intersect(['proposed', 'sent'], $st)) $new = 'nominated';
-        elseif ((int) val('SELECT COUNT(DISTINCT tool) FROM assess_results WHERE applicant_id=? AND adopted=1', [$id]) >= count(TOOLS)) $new = 'assessed';
+        elseif (tests_done($id) >= count(TOOLS)) $new = 'assessed';
     }
     if ($new !== $a['status']) {
         upd('applicants', ['status' => $new, 'updated_at' => now()], 'id=?', [$id]);
-        stage_notify($id, $a['status'], $new);
+        if (!$quiet) stage_notify($id, $a['status'], $new);
     }
 }
 
@@ -396,6 +405,7 @@ function nominate(array $a, array $o, array $ms): int {
 function housekeeping(): void {
     if (time() - (int) setting('hk_at') < 3600) return;
     set_setting('hk_at', (string) time());
+    jobs_housekeeping();
     $lim = [['sent', 'sent_at', (int) setting('sla_org')], ['proposed', 'created_at', (int) setting('sla_consent')]];
     foreach ($lim as [$st, $col, $days]) {
         if ($days <= 0) continue;
@@ -502,3 +512,4 @@ function nine_html(string $method, array $grid, bool $names, int $maxNames = 6):
 }
 
 require __DIR__ . '/tests.php';
+require __DIR__ . '/jobs.php';

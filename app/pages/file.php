@@ -10,10 +10,11 @@ if (!$ok && $f['owner'] === 'applicant') {
 }
 if (!$ok && $f['owner'] === 'org') $ok = $u['urole'] === 'org' && (int) $u['org_id'] === (int) $f['owner_id'];
 if (!$ok && $f['owner'] === 'opp') $ok = $u['urole'] === 'org' && (int) val('SELECT org_id FROM opportunities WHERE id=?', [$f['owner_id']]) === (int) $u['org_id'];
+if (!$ok && $f['owner'] === 'japp') $ok = $u['urole'] === 'org' && (int) val('SELECT org_id FROM job_apps WHERE id=?', [$f['owner_id']]) === (int) $u['org_id'];
 if (!$ok) fail('لا تملك صلاحية فتح هذا الملف.', 403);
 $path = data_dir() . '/uploads/' . $f['disk_name'];
 if (!is_file($path)) fail('الملف غير متاح على الخادم.', 404);
-if ($f['owner'] === 'applicant' && !($u['urole'] === 'applicant')) audit('file_open', 'file', (int) $f['id']);
+if (in_array($f['owner'], ['applicant', 'japp'], true) && !($u['urole'] === 'applicant')) audit('file_open', 'file', (int) $f['id']);
 while (ob_get_level()) ob_end_clean();
 header('Content-Type: ' . $f['mime']);
 header('Content-Length: ' . filesize($path));

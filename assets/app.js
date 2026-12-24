@@ -9,6 +9,16 @@
     if (msg && !window.confirm(msg)) e.preventDefault();
   });
 
+  // نسخ رابط إلى الحافظة
+  document.addEventListener('click', function (e) {
+    var c = e.target.closest('[data-copy]');
+    if (!c || !navigator.clipboard) return;
+    navigator.clipboard.writeText(c.getAttribute('data-copy')).then(function () {
+      var old = c.textContent; c.textContent = 'نُسخ الرابط';
+      setTimeout(function () { c.textContent = old; }, 1800);
+    });
+  });
+
   // زر الطباعة في الوثائق
   document.addEventListener('click', function (e) {
     var t = e.target.closest('[data-print]');

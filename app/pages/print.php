@@ -66,7 +66,7 @@ if ($doc === 'F01') {
     echo '<h2>البيانات الشخصية</h2>'; $tbl(['الاسم' => $a['name'], 'الجنس' => $a['gender'], 'تاريخ الميلاد' => fmt_date($a['birth']), 'الجنسية' => $a['nationality'], 'الجوال' => $a['mobile'], 'البريد' => $a['email'], 'مكان السكن' => $a['place'], 'مسار الترشيح' => $a['track'] === 'direct' ? 'ترشيح الجمعية مباشرة' : 'ترشح فردي']);
     echo '<h2>المؤهل والخبرة</h2>'; $tbl(['المؤهل' => $a['qual'], 'التخصص' => $a['major'], 'الجهة التعليمية' => $a['school'], 'سنة التخرج' => $a['grad_year'] ? (string) $a['grad_year'] : '', 'المعدل' => (float) $a['gpa'] > 0 ? (float) $a['gpa'] . ' من ' . (int) $a['gpa_scale'] : '', 'سنوات الخبرة' => (string) (int) $a['exp_years']]);
     $tbl(['الخبرات' => $a['exp_text'], 'المهارات' => $a['skills'], 'المجالات المرغوبة' => implode('، ', prefs_of($a))], 1);
-    echo '<h2>شروط الأهلية</h2>'; $tbl(['مسجل في التأمينات الاجتماعية' => $a['gosi'] ? 'نعم' : 'لا', 'يملك سجلًا تجاريًا' => $a['cr'] ? 'نعم' : 'لا', 'سبق دعمه من هدف' => $a['hadaf'] ? 'نعم' : 'لا', 'مسجل في جدارات' => $a['jadarat'] ? 'نعم' : 'لا']);
+    echo '<h2>شروط الأهلية</h2>'; $tbl(['مسجل في التأمينات الاجتماعية' => $a['gosi'] ? 'نعم' : 'لا', 'يملك سجلًا تجاريًا' => $a['cr'] ? 'نعم' : 'لا', 'سبق دعمه من هدف في تدريب أو دراسة' => $a['hadaf'] ? 'نعم' : 'لا', 'مسجل في جدارات' => $a['jadarat'] ? 'نعم' : 'لا']);
     echo '<h2>الإقرار</h2><p>أقرّ بصحة البيانات أعلاه، وأوافق على إشعار الخصوصية وعلى عرض ملفي المهني على الجمعيات المشاركة وفق ضوابط المنصة. تاريخ الموافقة الإلكترونية: ' . fmt_date($a['consent_at'], true) . '.</p>';
     $sig(['المتقدم' => $a['name']]); $close($ref);
 } elseif ($doc === 'F03') {
@@ -114,6 +114,7 @@ if ($doc === 'F01') {
     $close($ref);
 } elseif ($doc === 'R01') {
     $ref = doc_ref($doc, 'applicant', $id); $open(DOC_KINDS[$doc], $ref);
+    if (results_hidden($a['status'])) fail('يُتاح تقرير الملف المهني بعد قرار الفرز.', 403);
     $res = adopted_results($id); $idx = talent_indices($a, rows("SELECT * FROM opportunities WHERE status='open'"));
     $tbl(['الاسم' => $a['name'], 'الحالة' => app_status_label($a['status']), 'المؤهل' => $a['qual'], 'التخصص' => $a['major'], 'مكان السكن' => $a['place'], 'سنوات الخبرة' => (string) (int) $a['exp_years'], 'المجالات المرغوبة' => implode('، ', prefs_of($a)), 'المهارات' => $a['skills']]);
     echo '<h2>نتائج المقاييس المعتمدة</h2>'; if ($res) $scores($res); else echo '<p>لم تصل نتائج بعد.</p>';
@@ -140,7 +141,7 @@ if ($doc === 'F01') {
     $cnt = []; foreach (rows('SELECT status, COUNT(*) c FROM applicants GROUP BY status') as $r) $cnt[$r['status']] = (int) $r['c'];
     echo '<table class="wide"><tr>'; foreach (APP_STATUS as $k => $s) echo '<th style="text-align:center">' . h($s[0]) . '</th>'; echo '</tr><tr>'; foreach (APP_STATUS as $k => $s) echo '<td style="text-align:center"><b>' . ($cnt[$k] ?? 0) . '</b></td>'; echo '</tr></table>';
     echo '<table class="wide"><tr><th>م</th><th>الاسم</th><th>المؤهل</th><th>التخصص</th><th>السكن</th><th>المسار</th><th>الحالة</th><th>هولاند</th><th>دسك</th><th>هيرمان</th></tr>';
-    foreach (rows("SELECT * FROM applicants WHERE status<>'draft' ORDER BY status, name") as $i => $x) { $r = adopted_results((int) $x['id']); echo '<tr><td>' . ($i + 1) . '</td><td>' . h($x['name']) . '</td><td>' . h($x['qual']) . '</td><td>' . h($x['major']) . '</td><td>' . h($x['place']) . '</td><td>' . ($x['track'] === 'direct' ? 'مباشر' : 'فردي') . '</td><td>' . h(app_status_label($x['status'])) . '</td><td dir="ltr">' . h($r['holland']['top'] ?? '') . '</td><td dir="ltr">' . h($r['disc']['top'] ?? '') . '</td><td dir="ltr">' . h($r['herrmann']['top'] ?? '') . '</td></tr>'; }
+    foreach (rows("SELECT * FROM applicants WHERE status<>'draft' ORDER BY status, name") as $i => $x) { $r = results_hidden($x['status']) ? [] : adopted_results((int) $x['id']); echo '<tr><td>' . ($i + 1) . '</td><td>' . h($x['name']) . '</td><td>' . h($x['qual']) . '</td><td>' . h($x['major']) . '</td><td>' . h($x['place']) . '</td><td>' . ($x['track'] === 'direct' ? 'مباشر' : 'فردي') . '</td><td>' . h(app_status_label($x['status'])) . '</td><td dir="ltr">' . h($r['holland']['top'] ?? '') . '</td><td dir="ltr">' . h($r['disc']['top'] ?? '') . '</td><td dir="ltr">' . h($r['herrmann']['top'] ?? '') . '</td></tr>'; }
     echo '</table>'; $close($ref);
 } elseif ($doc === 'R04') {
     $ref = doc_ref($doc, 'report', (int) date('Ymd')); $open(DOC_KINDS[$doc], $ref, true);

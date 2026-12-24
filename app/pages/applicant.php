@@ -11,10 +11,11 @@ if (is_post()) {
         $to = post('to'); $note = post('note', 500);
         if (in_array($to, ['eligible', 'incomplete', 'ineligible'], true) && ($to === 'eligible' || $note !== '')) {
             upd('applicants', ['status' => $to, 'screen_note' => $note, 'screened_by' => $u['id'], 'screened_at' => now(), 'updated_at' => now()], 'id=?', [$aid]);
-            if ($to === 'eligible') refresh_applicant($aid);
-            $msg = ['eligible' => 'تأهّل طلبك. أكمل المقاييس الثلاثة.', 'incomplete' => 'مطلوب استكمال طلبك: ' . $note, 'ineligible' => 'لم يستوفِ طلبك الشروط: ' . $note][$to];
+            $full = tests_done($aid) >= count(TOOLS);
+            $msg = ['eligible' => $full ? 'تأهّل طلبك، ومقاييسك مكتملة. التالي: ترشيحك للفرصة المناسبة.' : 'تأهّل طلبك. أكمل المقاييس الثلاثة لتُرشَّح.', 'incomplete' => 'مطلوب استكمال طلبك: ' . $note, 'ineligible' => 'لم يستوفِ طلبك الشروط: ' . $note][$to];
             notify((int) $a['user_id'], 'نتيجة فرز طلبك', $msg, url('me'));
             stage_notify($aid, (string) $a['status'], $to);
+            if ($to === 'eligible') { refresh_applicant($aid, true); if ($full) notify_staff('جاهز للمواءمة والترشيح: ' . $a['name'], 'تأهّل ومقاييسه مكتملة.', $back); }
             audit('screen', 'applicant', $aid, $to);
             flash('سُجّلت نتيجة الفرز وأُبلغ المتقدم.');
         } else flash('اكتب السبب عند طلب الاستكمال أو عدم الاستيفاء.', 'err');
@@ -56,14 +57,15 @@ if (is_post()) {
 }
 
 audit('profile_view', 'applicant', $aid);
-$res = adopted_results($aid);
+$hide = results_hidden($a['status']); $opps = [];
+$res = $hide ? [] : adopted_results($aid);
 $files = files_of('applicant', $aid);
 $org = $a['source_org_id'] ? row('SELECT id, name FROM orgs WHERE id=?', [$a['source_org_id']]) : null;
 page_head($a['name']);
 echo '<div class="card"><div class="rowflex">' . app_badge($a['status']) . ($a['track'] === 'direct' ? badge('ترشيح الجمعية مباشرة') : badge('ترشح فردي')) . '<span class="right muted sm">سُجّل ' . fmt_date($a['created_at']) . '</span></div>';
-echo kv(['الجوال' => $a['mobile'], 'البريد' => $a['email'], 'الجنس' => $a['gender'], 'العمر' => age_of($a['birth']) . ' سنة', 'الجنسية' => $a['nationality'], 'مكان السكن' => $a['place'], 'المؤهل' => $a['qual'], 'التخصص' => $a['major'], 'الجهة التعليمية' => $a['school'], 'سنة التخرج' => $a['grad_year'] ? (string) $a['grad_year'] : '', 'المعدل' => (float) $a['gpa'] > 0 ? (float) $a['gpa'] . ' من ' . (int) $a['gpa_scale'] : '', 'سنوات الخبرة' => (string) (int) $a['exp_years'], 'الخبرات' => $a['exp_text'], 'المهارات' => $a['skills'], 'المجالات المرغوبة' => implode('، ', prefs_of($a)), 'التأمينات الاجتماعية' => $a['gosi'] ? 'مسجل' : 'غير مسجل', 'سجل تجاري' => $a['cr'] ? 'يملك' : 'لا يملك', 'دعم سابق من هدف' => $a['hadaf'] ? 'نعم' : 'لا', 'جدارات' => $a['jadarat'] ? 'مسجل' : 'غير مسجل بعد', 'الجمعية المرشِّحة' => $org['name'] ?? '', 'الدفعة' => $a['cohort'], 'ملاحظة الفرز' => $a['screen_note']]);
+echo kv(['الجوال' => $a['mobile'], 'البريد' => $a['email'], 'الجنس' => $a['gender'], 'العمر' => age_of($a['birth']) . ' سنة', 'الجنسية' => $a['nationality'], 'مكان السكن' => $a['place'], 'المؤهل' => $a['qual'], 'التخصص' => $a['major'], 'الجهة التعليمية' => $a['school'], 'سنة التخرج' => $a['grad_year'] ? (string) $a['grad_year'] : '', 'المعدل' => (float) $a['gpa'] > 0 ? (float) $a['gpa'] . ' من ' . (int) $a['gpa_scale'] : '', 'سنوات الخبرة' => (string) (int) $a['exp_years'], 'الخبرات' => $a['exp_text'], 'المهارات' => $a['skills'], 'المجالات المرغوبة' => implode('، ', prefs_of($a)), 'التأمينات الاجتماعية' => $a['gosi'] ? 'مسجل' : 'غير مسجل', 'سجل تجاري' => $a['cr'] ? 'يملك' : 'لا يملك', 'دعم سابق من هدف (تدريب أو دراسة)' => $a['hadaf'] ? 'نعم' : 'لا', 'جدارات' => $a['jadarat'] ? 'مسجل' : 'غير مسجل بعد', 'الجمعية المرشِّحة' => $org['name'] ?? '', 'الدفعة' => $a['cohort'], 'ملاحظة الفرز' => $a['screen_note']]);
 $wa = wa_link($a['mobile'], 'السلام عليكم ' . $a['name'] . '، معكم فريق ' . setting('site_name') . '. لديك إجراء ينتظرك: ' . base_url() . 'index.php?p=me');
-echo '<div class="acts"><a class="btn sm ghost" href="tel:' . h($a['mobile']) . '">اتصال</a>' . ($wa ? '<a class="btn sm ghost" href="' . h($wa) . '" target="_blank" rel="noopener">واتساب</a>' : '') . '<a class="btn sm ghost" target="_blank" rel="noopener" href="' . url('print', ['doc' => 'F02', 'id' => $aid]) . '">نموذج التسجيل</a><a class="btn sm ghost" target="_blank" rel="noopener" href="' . url('print', ['doc' => 'R01', 'id' => $aid]) . '">تقرير الملف المهني</a><a class="btn sm ghost" target="_blank" rel="noopener" href="' . url('print', ['doc' => 'L02', 'id' => $aid]) . '">خطاب إحالة</a></div></div>';
+echo '<div class="acts"><a class="btn sm ghost" href="tel:' . h($a['mobile']) . '">اتصال</a>' . ($wa ? '<a class="btn sm ghost" href="' . h($wa) . '" target="_blank" rel="noopener">واتساب</a>' : '') . '<a class="btn sm ghost" target="_blank" rel="noopener" href="' . url('print', ['doc' => 'F02', 'id' => $aid]) . '">نموذج التسجيل</a>' . ($hide ? '' : '<a class="btn sm ghost" target="_blank" rel="noopener" href="' . url('print', ['doc' => 'R01', 'id' => $aid]) . '">تقرير الملف المهني</a>') . '<a class="btn sm ghost" target="_blank" rel="noopener" href="' . url('print', ['doc' => 'L02', 'id' => $aid]) . '">خطاب إحالة</a></div></div>';
 
 echo '<div class="card"><h2>المستندات</h2>';
 if (!$files) echo '<p class="muted">لم يرفع مستندات.</p>';
@@ -79,6 +81,8 @@ if (in_array($a['status'], ['pending', 'incomplete', 'ineligible', 'eligible', '
     echo '<div class="acts"><button class="btn" name="to" value="eligible">مؤهَّل</button><button class="btn ghost" name="to" value="incomplete">مطلوب استكمال</button><button class="btn bad" name="to" value="ineligible" data-confirm="تأكيد عدم الاستيفاء؟">غير مستوفٍ</button></div></form>';
 }
 
+if ($hide) { $dn = tests_done($aid); echo '<div class="card"><div class="rowflex"><h2 style="margin:0">المقاييس</h2><span class="right">' . badge('أتمّ ' . $dn . ' من ' . count(TOOLS), $dn >= count(TOOLS) ? 'ok' : 'warn') . '</span></div><p class="hint">يؤدي المتقدم مقاييسه بالتوازي مع الفرز. تظهر نتائجه ومؤشرات موهبته هنا بعد قرار الفرز، حتى لا تؤثر فيه.</p></div>'; }
+else {
 echo '<div class="card"><h2>المقاييس</h2><p class="hint">تُعتمد أحدث محاولة تلقائيًا. ولك أن تثبّت محاولة سابقة.</p>';
 foreach (TOOLS as $tool => $t) {
     $att = rows('SELECT * FROM assess_results WHERE applicant_id=? AND tool=? ORDER BY taken_at DESC, id DESC', [$aid, $tool]);
@@ -105,6 +109,7 @@ foreach (IDX_LABELS as $k => $lab) echo '<div><span>' . h($lab) . '</span><span 
 echo '</div><div class="tw mt"><table class="tb"><tr><th>الطريقة</th><th>الموضع</th><th>التوجيه</th></tr>';
 foreach (NINE as $k => $m) { $pl = nine_place($idx, $k); echo '<tr><td>' . h($m[0]) . '</td><td>' . ($pl ? '<b>' . h(BOXES[$pl[3]][$pl[2]][0]) . '</b><br><span class="muted sm">' . h($m[1][0]) . ' ' . $pl[0] . ' · ' . h($m[2][0]) . ' ' . $pl[1] . '</span>' : '<span class="muted">بيانات ناقصة</span>') . '</td><td class="sm">' . ($pl ? h(BOXES[$pl[3]][$pl[2]][1]) : '') . '</td></tr>'; }
 echo '</table></div></div>';
+}
 
 /* المواءمة والترشيح */
 if (in_array($a['status'], ['eligible', 'assessed', 'nominated', 'prelim', 'interview', 'evaluated'], true)) {

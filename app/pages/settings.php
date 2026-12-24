@@ -1,7 +1,7 @@
 <?php
 $u = need('admin');
 $TEXT = ['site_name', 'owner_name', 'program_name', 'signer_name', 'signer_title', 'mail_from', 'smtp_host', 'sup_name', 'sup_title'];
-$AREA = ['places', 'fields', 'criteria', 'privacy'];
+$AREA = ['places', 'fields', 'criteria', 'privacy', 'partners'];
 $NUM = ['w_geo', 'w_qual', 'w_pref', 'w_assess', 'w_skill', 'max_noms', 'sla_screen', 'sla_org', 'sla_consent', 'box_lo', 'box_hi', 'elig_age', 'upload_mb', 'smtp_port'];
 $BOOL = ['elig_saudi', 'elig_gosi', 'elig_cr', 'elig_hadaf', 'mail_on'];
 if (is_post() && post('act') === 'test_mail') {
@@ -18,6 +18,14 @@ if (is_post()) {
     foreach ($BOOL as $k) set_setting($k, post($k) === '1' ? '1' : '0');
     if (post('smtp_pass', 200) !== '') set_setting('smtp_pass', post('smtp_pass', 200)); // الحقل الفارغ يُبقي المحفوظ
     $r = save_upload('logo', 'logo', 'setting', 1);
+    foreach (setting_list('partners') as $pn) {
+        $k = partner_key($pn); $fl = $_FILES['plogo_' . $k] ?? null;
+        if (!$fl || ($fl['error'] ?? 4) !== UPLOAD_ERR_OK) continue;
+        if (!in_array((string) (new finfo(FILEINFO_MIME_TYPE))->file($fl['tmp_name']), ['image/png', 'image/jpeg'], true)) { flash('شعار «' . $pn . '»: المقبول صورة PNG أو JPG.', 'err'); continue; }
+        $pr = save_upload('plogo_' . $k, 'logo', 'partner', $k);
+        if (is_string($pr)) flash('شعار «' . $pn . '»: ' . $pr, 'err');
+    }
+    if (post('plogo_del') !== '') q("DELETE FROM files WHERE owner='partner' AND owner_id=?", [(int) post('plogo_del')]);
     $sum = array_sum(array_map(fn($k) => (int) setting($k), ['w_geo', 'w_qual', 'w_pref', 'w_assess', 'w_skill']));
     audit('settings_save');
     flash(is_string($r) ? 'حُفظت الإعدادات، وتعذّر رفع الشعار: ' . $r : 'حُفظت الإعدادات.' . ($sum !== 100 ? ' تنبيه: مجموع أوزان المواءمة ' . $sum . ' وليس 100.' : ''), is_string($r) ? 'err' : 'ok');
@@ -28,11 +36,14 @@ $b = fn($k, $l) => '<label class="chk"><input type="checkbox" name="' . $k . '" 
 page_head('الإعدادات');
 echo '<form method="post" enctype="multipart/form-data">' . csrf_field();
 echo '<div class="card"><h2>الهوية</h2><div class="grid g2">' . f_input('site_name', 'اسم المنصة', setting('site_name')) . f_input('program_name', 'اسم البرنامج', setting('program_name')) . f_input('owner_name', 'الجهة المشرفة', setting('owner_name')) . f_input('signer_name', 'اسم موقّع الخطابات', setting('signer_name')) . f_input('signer_title', 'صفته', setting('signer_title')) . f_input('sup_name', 'اسم موقّع تقرير المقاييس', setting('sup_name')) . f_input('sup_title', 'صفته', setting('sup_title')) . '</div>' . f_file('logo', 'شعار الجهة المشرفة: يظهر في ترويسة الوثائق المطبوعة', ['accept' => '.png,.jpg,.jpeg,image/*']) . '</div>';
+echo '<div class="card"><h2>شركاء المبادرة</h2><p class="hint">يظهرون في الصفحة الرئيسية. شريك في كل سطر. من لم يُرفع شعاره يظهر اسمه مكتوبًا.</p>' . f_area('partners', 'أسماء الشركاء', setting('partners'), ['rows' => 4]);
+foreach (setting_list('partners') as $pn) { $k = partner_key($pn); $has = (bool) val("SELECT COUNT(*) FROM files WHERE owner='partner' AND owner_id=?", [$k]); echo f_file('plogo_' . $k, 'شعار: ' . $pn . ($has ? ' (مرفوع، ارفع بديلًا إن شئت)' : ''), ['accept' => '.png,.jpg,.jpeg,image/png,image/jpeg']) . ($has ? '<p class="hint" style="margin-top:-8px"><img src="' . url('plogo', ['k' => $k]) . '" alt="" style="max-height:44px;vertical-align:middle"> <button class="btn sm ghost" name="plogo_del" value="' . $k . '" data-confirm="حذف شعار ' . h($pn) . '؟">حذف الشعار</button></p>' : ''); }
+echo '<p class="hint">ارفع الملف الرسمي المعتمد من كل جهة، بصيغة PNG أو JPG وبخلفية بيضاء أو شفافة. بعد إضافة اسم جديد احفظ الإعدادات ليظهر حقل شعاره.</p></div>';
 echo '<div class="card"><h2>القوائم</h2><p class="hint">عنصر في كل سطر.</p>' . f_area('places', 'المحافظات وأماكن السكن', setting('places'), ['rows' => 6]) . f_area('fields', 'المجالات الوظيفية', setting('fields'), ['rows' => 6, 'hint' => 'عند تغيير مجال راجع جدول الربط في صفحة المقاييس.']) . f_area('criteria', 'معايير تقييم المقابلة', setting('criteria'), ['rows' => 6]) . '</div>';
 echo '<div class="card"><h2>أوزان المواءمة: مجموعها 100</h2><div class="grid g3">' . $n('w_geo', 'قرب السكن') . $n('w_qual', 'المؤهل والتخصص') . $n('w_pref', 'الرغبة في المجال') . $n('w_assess', 'توافق المقاييس') . $n('w_skill', 'المهارات والخبرات') . $n('max_noms', 'أقصى ترشيحات نشطة للمتقدم') . '</div></div>';
 echo '<div class="card"><h2>المُهَل بالأيام</h2><div class="grid g3">' . $n('sla_screen', 'الفرز') . $n('sla_org', 'رد الجمعية على البطاقة', 'بعدها تنتهي البطاقة آليًا.') . $n('sla_consent', 'موافقة المتقدم على الترشيح') . '</div></div>';
 echo '<div class="card"><h2>شبكة المربعات التسعة</h2><div class="grid g2">' . $n('box_lo', 'بداية المستوى المتوسط', 'ما دونه منخفض.') . $n('box_hi', 'بداية المستوى المرتفع') . '</div></div>';
-echo '<div class="card"><h2>شروط الأهلية</h2>' . $b('elig_saudi', 'سعودي الجنسية') . $b('elig_gosi', 'غير مسجل في التأمينات الاجتماعية') . $b('elig_cr', 'لا يملك سجلًا تجاريًا') . $b('elig_hadaf', 'لم يسبق دعمه من هدف') . $n('elig_age', 'أدنى عمر', '0 لإلغاء الشرط.') . '</div>';
+echo '<div class="card"><h2>شروط الأهلية</h2>' . $b('elig_saudi', 'سعودي الجنسية') . $b('elig_gosi', 'غير مسجل في التأمينات الاجتماعية') . $b('elig_cr', 'لا يملك سجلًا تجاريًا') . $b('elig_hadaf', 'لم يسبق دعمه من هدف في تدريب أو دراسة (تمهير لا يمنع)') . $n('elig_age', 'أدنى عمر', '0 لإلغاء الشرط.') . '</div>';
 echo '<div class="card"><h2>المرفقات والبريد</h2>' . $n('upload_mb', 'أقصى حجم للمرفق بالميغابايت') . $b('mail_on', 'إرسال الإشعارات بالبريد أيضًا') . f_input('mail_from', 'بريد المرسل', setting('mail_from'), ['type' => 'email', 'hint' => 'صندوق على نطاق المنصة، مع ضبط سجلي SPF و DKIM.']) . f_input('smtp_pass', 'كلمة مرور صندوق البريد', '', ['type' => 'password', 'autocomplete' => 'new-password', 'hint' => setting('smtp_pass') !== '' ? 'محفوظة. اتركها فارغة للإبقاء عليها.' : 'تُستخدم للإرسال الموثَّق. بدونها يُرسل الخادم دون توثيق وقد تُصنَّف الرسائل غير مرغوبة.']) . '<div class="grid g2">' . f_input('smtp_host', 'خادم الإرسال SMTP', setting('smtp_host'), ['dir' => 'ltr']) . $n('smtp_port', 'المنفذ') . '</div></div>';
 echo '<div class="card"><h2>إشعار الخصوصية</h2>' . f_area('privacy', 'النص الذي يوافق عليه المتقدم', setting('privacy'), ['rows' => 6]) . '</div>';
 echo '<div class="sticky-acts"><button class="btn">حفظ الإعدادات</button></div></form>';

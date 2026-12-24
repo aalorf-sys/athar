@@ -74,8 +74,8 @@ if (is_post()) {
         if (!$err) {
             upd('applicants', ['status' => 'pending', 'submitted_at' => now(), 'updated_at' => now()], 'id=?', [$a['id']]);
             notify_staff('طلب جديد بانتظار الفرز: ' . $a['name'], '', url('applicant', ['id' => $a['id']]));
-            stage_notify((int) $a['id'], (string) $a['status'], 'pending');
-            flash('اكتمل طلبك. سيصلك إشعار بنتيجة الفرز.');
+            if ($a['status'] === 'draft') stage_notify((int) $a['id'], 'draft', 'pending');
+            flash('اكتمل طلبك. ابدأ الآن مقاييسك المهنية الثلاثة، وسيصلك إشعار بنتيجة الفرز.');
             go(url('me'));
         }
     }
@@ -95,7 +95,7 @@ if ($s === 0) {
     echo f_select('qual', 'أعلى مؤهل', array_merge(['دون الثانوية'], QUALS), post('qual'), ['required' => true]);
     echo f_select('gosi', 'هل أنت مسجل في التأمينات الاجتماعية الآن؟', $yn, post('gosi'), ['required' => true]);
     echo f_select('cr', 'هل تملك سجلًا تجاريًا؟', $yn, post('cr'), ['required' => true]);
-    echo f_select('hadaf', 'هل سبق أن دعمك صندوق تنمية الموارد البشرية (هدف)؟', $yn, post('hadaf'), ['required' => true]);
+    echo f_select('hadaf', 'هل سبق أن دعمك صندوق تنمية الموارد البشرية (هدف) في تدريب أو دراسة؟', $yn, post('hadaf'), ['required' => true, 'hint' => 'برنامج «تمهير» غير مقصود هنا. إن كانت استفادتك من تمهير فقط فأجب بـ«لا».']);
     echo f_select('jadarat', 'هل أنت مسجل في منصة جدارات؟', $yn, post('jadarat'), ['required' => true, 'hint' => 'التسجيل فيها لازم قبل توقيع العقد، ولا يمنع التقديم الآن.']);
     echo '<button class="btn block">التالي</button>';
 } elseif ($s === 1) {

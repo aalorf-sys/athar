@@ -4,6 +4,7 @@ $u = need('applicant', 'admin', 'staff');
 $aid = $u['urole'] === 'applicant' ? (int) $u['applicant_id'] : (int) get('id');
 $a = row('SELECT * FROM applicants WHERE id=?', [$aid]);
 if (!$a) fail('المتقدم غير موجود.', 404);
+if ($u['urole'] !== 'applicant' && results_hidden($a['status'])) fail('يُتاح تقرير المقاييس لفريق البرنامج بعد قرار الفرز.', 403);
 if (!adopted_results($aid)) fail('لا توجد نتائج مقاييس معتمدة لهذا المتقدم بعد.', 404);
 if ($u['urole'] !== 'applicant' && is_post() && post('act') === 'mail') {
     $ok = send_report_email($a);

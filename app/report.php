@@ -33,7 +33,8 @@ function report_pdf(array $a): string {
 
     // الترويسة
     $logo = ROOT . '/assets/logo.jpg';
-    if (is_file($logo)) $pdf->Image($logo, $W - $M, 8, 25, 0, 'JPG');
+    // تُمرَّر الصورة بياناتٍ لا مسارًا: المكتبة تحذف عند الإنهاء أي صورة يقع مسارها داخل مجلدها المؤقت
+    if (is_file($logo)) $pdf->Image('@' . file_get_contents($logo), $W - $M, 8, 25, 0, 'JPG');
     $t($M + 28, 11, 100, setting('owner_name'), 11.5, true, $GREEN);
     $t($M + 28, 17.5, 100, setting('program_name') . ' · ' . setting('site_name'), 9, false, $MUT);
     $t($M + 136, 11, 50, 'الرقم: ' . $ref, 8.5, false, $MUT, 'L');

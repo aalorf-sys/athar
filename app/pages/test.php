@@ -3,7 +3,7 @@
 $u = need('applicant');
 $a = row('SELECT * FROM applicants WHERE id=?', [$u['applicant_id']]);
 if (!$a) fail('لا يوجد ملف متقدم مرتبط بحسابك.');
-if (!in_array($a['status'], ['eligible', 'assessed', 'nominated', 'prelim', 'interview', 'evaluated', 'accepted'], true)) fail('تُفتح المقاييس بعد اجتياز طلبك مرحلة الفرز.', 403);
+if (!in_array($a['status'], TEST_OPEN, true)) fail('تُفتح المقاييس بعد إرسال طلبك.', 403);
 $tool = get('t', 20);
 if (!isset(TOOLS[$tool])) fail('المقياس غير معروف.', 404);
 $T = TOOLS[$tool]; $META = TEST_META[$tool]; $ITEMS = TEST_ITEMS[$tool]; $N = count($ITEMS); $PP = $META['per_page']; $PAGES = (int) ceil($N / $PP);

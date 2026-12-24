@@ -4,7 +4,7 @@
  */
 declare(strict_types=1);
 
-const ATHAR_VERSION = '1.1.0';
+const ATHAR_VERSION = '1.2.0';
 define('ROOT', dirname(__DIR__));
 date_default_timezone_set('Asia/Riyadh');
 mb_internal_encoding('UTF-8');
@@ -283,7 +283,7 @@ function files_of(string $owner, int $id): array { return rows('SELECT * FROM fi
 function nav_items(): array {
     return match (role()) {
         'applicant' => [['me', 'طلبي', 'home'], ['profile', 'ملفي', 'user'], ['mynoms', 'ترشيحاتي', 'star'], ['notif', 'الإشعارات', 'bell']],
-        'org' => [['org', 'المرشحون', 'star'], ['opps', 'الفرص', 'case'], ['orgprofile', 'جمعيتي', 'home'], ['notif', 'الإشعارات', 'bell']],
+        'org' => [['org', 'المرشحون', 'star'], ['opps', 'فرص التدريب', 'grid'], ['vac', 'الوظائف', 'case'], ['orgprofile', 'جمعيتي', 'home'], ['notif', 'الإشعارات', 'bell']],
         'staff' => [['dash', 'اليوم', 'home'], ['applicants', 'المتقدمون', 'user'], ['match', 'المواءمة', 'star'], ['more', 'المزيد', 'grid']],
         'admin' => [['dash', 'المؤشرات', 'home'], ['applicants', 'المتقدمون', 'user'], ['orgs', 'الجمعيات', 'case'], ['more', 'المزيد', 'grid']],
         'viewer' => [['dash', 'المؤشرات', 'home'], ['talent', 'المواهب', 'star'], ['notif', 'الإشعارات', 'bell']],
@@ -307,7 +307,9 @@ function page_head(string $title, array $o = []): void {
     $cur = $GLOBALS['PAGE'] ?? '';
     header('Content-Type: text/html; charset=UTF-8');
     echo '<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">';
-    echo '<title>' . h($title) . ' | ' . h($site) . '</title><meta name="theme-color" content="#2F6B5A"><link rel="manifest" href="assets/manifest.webmanifest"><link rel="icon" href="assets/icon.svg" type="image/svg+xml">';
+    echo '<title>' . h($title) . ' | ' . h($site) . '</title>';
+    if (!empty($o['desc'])) echo '<meta name="description" content="' . h($o['desc']) . '"><meta property="og:title" content="' . h($title) . '"><meta property="og:description" content="' . h($o['desc']) . '"><meta property="og:type" content="website"><meta property="og:image" content="' . h(base_url()) . 'assets/logo.jpg">';
+    echo '<meta name="theme-color" content="#2F6B5A"><link rel="manifest" href="assets/manifest.webmanifest"><link rel="icon" href="assets/icon.svg" type="image/svg+xml">';
     echo '<link rel="stylesheet" href="assets/app.css?v=' . ATHAR_VERSION . '"></head><body class="' . h($o['class'] ?? '') . ($u ? ' has-nav' : '') . '">';
     echo '<header class="top"><a class="brand" href="' . ($u ? home_for($u['urole']) : url('home')) . '"><img src="assets/logo-mark.jpg" alt="" width="36" height="36"><span>' . h($site) . '</span></a>';
     if ($u) {
@@ -316,7 +318,7 @@ function page_head(string $title, array $o = []): void {
         foreach (nav_items() as [$p, $label]) echo '<a href="' . url($p) . '"' . ($cur === $p ? ' aria-current="page"' : '') . '>' . h($label) . '</a>';
         echo '</nav><a class="who" href="' . url('account') . '" title="حسابي">' . ($n ? '<b class="dot">' . $n . '</b>' : '') . '<span>' . h(mb_strimwidth($u['name'], 0, 22, '…')) . '</span></a>';
     } elseif (installed()) {
-        echo '<a class="btn sm ghost" href="' . url('login') . '">دخول</a>';
+        echo '<a class="toplink" href="' . url('jobs') . '"' . (in_array($cur, ['jobs', 'job', 'jobtrack'], true) ? ' aria-current="page"' : '') . '>الفرص الوظيفية</a><a class="btn sm ghost" href="' . url('login') . '">دخول</a>';
     }
     echo '</header><main class="wrap">';
     if (!empty($_SESSION['flash'])) {
