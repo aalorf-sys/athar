@@ -81,6 +81,11 @@ for i in aids:
 check('screened eligible', 'سُجّلت نتيجة الفرز' in flash(r), flash(r))
 r = a1.get('index.php?p=me'); check('applicant sees assessments block', 'المقاييس المهنية' in r.text and 'لم تصل بعد' in r.text)
 
+r = a1.get('index.php?p=notif'); check('stage notifications', 'بدأت مرحلة «التسجيل والأهلية»' in r.text and 'وبدأت مرحلة «التقييم المهني والمواءمة»' in r.text)
+r = a1.get('index.php?p=me'); check('notice when form link missing', 'رابط المقياس غير متاح بعد' in r.text)
+r = adm.get('index.php?p=assess&tab=sources'); check('apps script shown', 'onFormSubmit' in r.text and 'hook.php?k=' in r.text)
+check('logo served', adm.get('assets/logo.jpg').status_code == 200)
+
 # 6) المقاييس: استقبال مباشر JSON، واستيراد CSV، ومحاولة سابقة، واسم مقارب، ووارد غير مطابق
 hook = re.search(r'hook\.php\?k=([0-9a-f]+)', adm.get('index.php?p=assess&tab=sources').text).group(1)
 def hol(vals): return [str(v) for v in vals]

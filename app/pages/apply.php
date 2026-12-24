@@ -74,6 +74,7 @@ if (is_post()) {
         if (!$err) {
             upd('applicants', ['status' => 'pending', 'submitted_at' => now(), 'updated_at' => now()], 'id=?', [$a['id']]);
             notify_staff('طلب جديد بانتظار الفرز: ' . $a['name'], '', url('applicant', ['id' => $a['id']]));
+            stage_notify((int) $a['id'], (string) $a['status'], 'pending');
             flash('اكتمل طلبك. سيصلك إشعار بنتيجة الفرز.');
             go(url('me'));
         }

@@ -8,7 +8,7 @@ $logo = (int) val("SELECT id FROM files WHERE owner='setting' AND kind='logo' OR
 $signer = setting('signer_name'); $signerTitle = setting('signer_title');
 
 $open = function (string $title, string $ref, bool $land = false) use ($logo) {
-    echo '<section class="sheet' . ($land ? ' land' : '') . '"><div class="lh">' . ($logo ? '<img src="' . url('file', ['id' => $logo]) . '" alt="">' : '') . '<div class="o"><b>' . h(setting('owner_name')) . '</b><span>' . h(setting('program_name')) . ' · ' . h(setting('site_name')) . '</span></div><div class="r">الرقم: <span dir="ltr">' . h($ref) . '</span><br>التاريخ: ' . date('Y/m/d') . '</div></div><div class="lh-g"></div><h1 class="dt">' . h($title) . '</h1>';
+    echo '<section class="sheet' . ($land ? ' land' : '') . '"><div class="lh">' . '<img src="' . ($logo ? url('file', ['id' => $logo]) : 'assets/logo.jpg') . '" alt="">' . '<div class="o"><b>' . h(setting('owner_name')) . '</b><span>' . h(setting('program_name')) . ' · ' . h(setting('site_name')) . '</span></div><div class="r">الرقم: <span dir="ltr">' . h($ref) . '</span><br>التاريخ: ' . date('Y/m/d') . '</div></div><div class="lh-g"></div><h1 class="dt">' . h($title) . '</h1>';
 };
 $close = function (string $ref) { echo '<div class="df"><span>' . h(setting('site_name')) . ' · <span dir="ltr">' . h($ref) . '</span></span><span>طُبعت ' . date('Y/m/d H:i') . '</span></div></section>'; };
 $tbl = function (array $pairs, int $cols = 2) {

@@ -25,6 +25,7 @@ if (is_post()) {
 page_head('الدخول');
 ?>
 <form method="post" class="card" style="max-width:460px;margin-inline:auto"><?= csrf_field() ?>
+  <img class="form-logo" src="assets/logo.jpg" alt="">
   <?= f_input('ident', 'رقم الجوال', $ident, ['required' => true, 'inputmode' => 'tel', 'placeholder' => '05XXXXXXXX', 'autocomplete' => 'username', 'hint' => 'ولمن سجّل بريده أن يدخل به.']) ?>
   <?= f_input('pass', 'رمز الدخول', '', ['type' => 'password', 'required' => true, 'autocomplete' => 'current-password']) ?>
   <button class="btn block">دخول</button>

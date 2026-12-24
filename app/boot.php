@@ -252,7 +252,7 @@ function page_head(string $title, array $o = []): void {
     echo '<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">';
     echo '<title>' . h($title) . ' | ' . h($site) . '</title><meta name="theme-color" content="#2F6B5A"><link rel="manifest" href="assets/manifest.webmanifest"><link rel="icon" href="assets/icon.svg" type="image/svg+xml">';
     echo '<link rel="stylesheet" href="assets/app.css?v=' . ATHAR_VERSION . '"></head><body class="' . h($o['class'] ?? '') . ($u ? ' has-nav' : '') . '">';
-    echo '<header class="top"><a class="brand" href="' . ($u ? home_for($u['urole']) : url('home')) . '"><img src="assets/icon.svg" alt="" width="30" height="30"><span>' . h($site) . '</span></a>';
+    echo '<header class="top"><a class="brand" href="' . ($u ? home_for($u['urole']) : url('home')) . '"><img src="assets/logo-mark.jpg" alt="" width="36" height="36"><span>' . h($site) . '</span></a>';
     if ($u) {
         $n = (int) val('SELECT COUNT(*) FROM notifications WHERE user_id=? AND is_read=0', [$u['id']]);
         echo '<nav class="topnav">';

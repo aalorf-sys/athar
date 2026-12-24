@@ -4,6 +4,7 @@ if (get('ref') !== '') $_SESSION['ref'] = get('ref', 20);
 page_head(setting('site_name'), ['notitle' => true]);
 ?>
 <section class="hero">
+  <img class="hero-logo" src="assets/logo.jpg" alt="<?= h(setting('owner_name')) ?>">
   <h1><?= h(setting('program_name')) ?></h1>
   <p>تسجيل واحد يوصلك بالجمعيات المشاركة. تتابع طلبك من جوالك خطوة بخطوة حتى القبول.</p>
   <div class="acts"><a class="btn gold" href="<?= url('apply') ?>">سجّل متقدمًا</a><a class="btn ghost" style="color:#fff;box-shadow:inset 0 0 0 1.5px #fff" href="<?= url('login') ?>">لديّ حساب</a></div>

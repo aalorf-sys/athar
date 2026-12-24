@@ -31,6 +31,7 @@ if (in_array($st, ['eligible', 'assessed', 'nominated', 'prelim', 'interview', '
         $r = $res[$k] ?? null; $link = setting('form_' . $k);
         echo '<li><div class="row"><span class="t">' . h($t['name']) . ' ' . ($r ? badge('وصلت النتيجة', 'ok') : badge('لم تصل بعد', 'warn')) . '</span><span class="m">' . h($t['what']) . ($r ? ' · النمط الأعلى: <b dir="ltr">' . h($r['top']) . '</b> · ' . fmt_date($r['taken_at']) : '') . '</span>';
         if ($link !== '') echo '<div class="acts" style="margin-top:8px"><a class="btn sm ' . ($r ? 'ghost' : '') . '" href="' . h($link) . '" target="_blank" rel="noopener">' . ($r ? 'إعادة المقياس' : 'ابدأ المقياس') . '</a></div>';
+        else echo '<span class="m">رابط المقياس غير متاح بعد، وسيظهر هنا عند تفعيله من فريق البرنامج.</span>';
         echo '</div></li>';
     }
     echo '</ul></div>';

@@ -126,6 +126,26 @@ function eligibility_issues(array $d): array {
     if (setting('elig_hadaf') === '1' && (int) ($d['hadaf'] ?? 0) === 1) $r[] = 'يشترط ألا يكون قد سبق دعمك من صندوق تنمية الموارد البشرية (هدف).';
     return $r;
 }
+/** المرحلة الفعلية للحالة: القبول يفتح مرحلة الاتفاقيات. */
+function stage_of(string $status): int { return $status === 'draft' ? 0 : ($status === 'accepted' ? 4 : (APP_STATUS[$status][1] ?? 1)); }
+/** إشعار موحد عند تغير حالة المتقدم: نهاية كل مرحلة وبداية التالية. */
+function stage_notify(int $aid, string $old, string $new): void {
+    if ($old === $new || in_array($new, ['withdrawn', 'ineligible', 'incomplete'], true)) return;
+    $a = row('SELECT user_id, name FROM applicants WHERE id=?', [$aid]);
+    if (!$a) return;
+    $link = url('applicant', ['id' => $aid]);
+    if ($new === 'assessed' && stage_of($old) === 2) {
+        notify((int) $a['user_id'], 'اكتملت مقاييسك المهنية الثلاثة', 'التالي: ترشيحك للفرصة المناسبة.', url('me'));
+        notify_staff('اكتملت مقاييس: ' . $a['name'], 'جاهز للمواءمة والترشيح.', $link);
+    }
+    $s0 = stage_of($old); $s1 = stage_of($new);
+    if ($s1 <= $s0) return;
+    $done = $s0 > 0 ? 'اكتملت مرحلة «' . STAGES[$s0] . '» وبدأت ' : 'بدأت ';
+    $msg = $done . 'مرحلة «' . STAGES[$s1] . '»';
+    $todo = [1 => 'طلبك لدى فريق البرنامج للفرز.', 2 => 'المطلوب الآن: إكمال المقاييس المهنية الثلاثة.', 3 => 'تابع موعد المقابلة في ترشيحاتك.', 4 => 'سيتواصل معك فريق البرنامج لاستكمال الاتفاقية.'];
+    notify((int) $a['user_id'], $msg, $todo[$s1] ?? '', url('me'));
+    notify_staff($a['name'] . ': ' . $msg, '', $link);
+}
 /** يعيد حساب حالة المتقدم من ترشيحاته ونتائجه. لا يمس حالات المرحلة الأولى ولا الانسحاب. */
 function refresh_applicant(int $id): void {
     $a = row('SELECT id, status FROM applicants WHERE id=?', [$id]);
@@ -137,7 +157,10 @@ function refresh_applicant(int $id): void {
         if (array_intersect(['proposed', 'sent'], $st)) $new = 'nominated';
         elseif ((int) val('SELECT COUNT(DISTINCT tool) FROM assess_results WHERE applicant_id=? AND adopted=1', [$id]) >= count(TOOLS)) $new = 'assessed';
     }
-    if ($new !== $a['status']) upd('applicants', ['status' => $new, 'updated_at' => now()], 'id=?', [$id]);
+    if ($new !== $a['status']) {
+        upd('applicants', ['status' => $new, 'updated_at' => now()], 'id=?', [$id]);
+        stage_notify($id, $a['status'], $new);
+    }
 }
 
 /* ───────────── المقاييس ───────────── */
@@ -230,6 +253,34 @@ function ingest_result(string $tool, array $ident, string $taken_at, array $payl
         notify($uid, 'وصلت نتيجتك في ' . TOOLS[$tool]['name'], '', 'index.php?p=me');
     }
     return 'new';
+}
+/** سكربت جاهز يلصقه مالك النموذج في محرر Apps Script ليصل كل رد إلى المنصة فور إرساله. */
+function form_script(string $tool, string $hook): string {
+    return str_replace('__HOOK__', $hook, <<<'JS'
+const HOOK = '__HOOK__';
+function setup() {
+  const form = FormApp.getActiveForm();
+  ScriptApp.getProjectTriggers().forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('send').forForm(form).onFormSubmit().create();
+}
+function send(e) {
+  const data = { email: e.response.getRespondentEmail() || '', name: '', mobile: '', time: '', answers: [] };
+  const skip = [FormApp.ItemType.PAGE_BREAK, FormApp.ItemType.SECTION_HEADER, FormApp.ItemType.IMAGE, FormApp.ItemType.VIDEO];
+  FormApp.getActiveForm().getItems().forEach(item => {
+    if (skip.indexOf(item.getType()) > -1) return;
+    const r = e.response.getResponseForItem(item);
+    const v = r ? r.getResponse() : '';
+    const title = item.getTitle();
+    if (/mail|بريد|ايميل|إيميل/i.test(title)) data.email = String(v);
+    else if (/جوال|هاتف|mobile|phone/i.test(title)) data.mobile = String(v);
+    else if (/اسم|name/i.test(title)) data.name = String(v);
+    else if (/هوي|سجل مدني|العمر|الجنس|المؤهل|التخصص|المدينة/.test(title)) return;
+    else if (item.getType() === FormApp.ItemType.GRID) item.asGridItem().getRows().forEach((x, i) => data.answers.push(String((v && v[i]) || '')));
+    else data.answers.push(String(v));
+  });
+  UrlFetchApp.fetch(HOOK, { method: 'post', contentType: 'application/json', payload: JSON.stringify(data) });
+}
+JS);
 }
 function parse_time(string $s): string {
     $s = trim(ar_digits($s));

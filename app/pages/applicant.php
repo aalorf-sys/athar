@@ -14,6 +14,7 @@ if (is_post()) {
             if ($to === 'eligible') refresh_applicant($aid);
             $msg = ['eligible' => 'تأهّل طلبك. أكمل المقاييس الثلاثة.', 'incomplete' => 'مطلوب استكمال طلبك: ' . $note, 'ineligible' => 'لم يستوفِ طلبك الشروط: ' . $note][$to];
             notify((int) $a['user_id'], 'نتيجة فرز طلبك', $msg, url('me'));
+            stage_notify($aid, (string) $a['status'], $to);
             audit('screen', 'applicant', $aid, $to);
             flash('سُجّلت نتيجة الفرز وأُبلغ المتقدم.');
         } else flash('اكتب السبب عند طلب الاستكمال أو عدم الاستيفاء.', 'err');
