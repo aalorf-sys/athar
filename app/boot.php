@@ -179,7 +179,53 @@ function send_mail(string $to, string $subject, string $body): bool {
     if ($from === '' || !filter_var($to, FILTER_VALIDATE_EMAIL)) return false;
     $name = '=?UTF-8?B?' . base64_encode(setting('site_name')) . '?=';
     $headers = "From: $name <$from>\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit";
-    return @mail($to, '=?UTF-8?B?' . base64_encode($subject) . '?=', $body, $headers);
+    return mail_deliver($to, '=?UTF-8?B?' . base64_encode($subject) . '?=', $body, $headers);
+}
+/** يسلّم الرسالة عبر SMTP الموثَّق إن حُفظت كلمة مرور الصندوق، وإلا عبر دالة mail في الخادم. */
+function mail_deliver(string $to, string $subject, string $body, string $headers): bool {
+    $GLOBALS['mail_error'] = '';
+    if (setting('smtp_pass') === '') {
+        $ok = @mail($to, $subject, $body, $headers);
+        if (!$ok) $GLOBALS['mail_error'] = 'رفض الخادم تسليم الرسالة.';
+        return $ok;
+    }
+    try { smtp_send($to, $subject, $body, $headers); return true; }
+    catch (RuntimeException $e) { $GLOBALS['mail_error'] = $e->getMessage(); error_log('[athar mail] ' . $e->getMessage()); return false; }
+}
+function smtp_send(string $to, string $subject, string $body, string $headers): void {
+    $host = setting('smtp_host'); $port = (int) setting('smtp_port'); $from = setting('mail_from');
+    if ($host === '' || preg_match('/[\r\n<>]/', $to . $from)) throw new RuntimeException('إعدادات خادم الإرسال ناقصة.');
+    $local = $host === '127.0.0.1'; // للاختبار المحلي فقط: بلا تشفير
+    $s = @stream_socket_client(($port === 465 && !$local ? 'ssl://' : 'tcp://') . "$host:$port", $en, $es, 15);
+    if (!$s) throw new RuntimeException("تعذّر الاتصال بخادم الإرسال: $es");
+    stream_set_timeout($s, 20);
+    $ask = function (?string $line, array $ok, string $step) use ($s): void {
+        if ($line !== null) fwrite($s, $line . "\r\n");
+        $reply = '';
+        while (($r = fgets($s, 1024)) !== false) { $reply .= $r; if (isset($r[3]) && $r[3] === ' ') break; }
+        if (!in_array((int) substr($reply, 0, 3), $ok, true)) throw new RuntimeException("خادم الإرسال رفض خطوة $step: " . trim(substr($reply, 0, 200)));
+    };
+    try {
+        $me = substr((string) strrchr($from, '@'), 1) ?: 'localhost';
+        $ask(null, [220], 'الاتصال');
+        $ask("EHLO $me", [250], 'التعريف');
+        if ($port !== 465 && !$local) {
+            $ask('STARTTLS', [220], 'التشفير');
+            if (!@stream_socket_enable_crypto($s, true, STREAM_CRYPTO_METHOD_TLS_CLIENT)) throw new RuntimeException('تعذّر تشفير الاتصال.');
+            $ask("EHLO $me", [250], 'التعريف');
+        }
+        $ask('AUTH LOGIN', [334], 'الدخول');
+        $ask(base64_encode($from), [334], 'الدخول');
+        $ask(base64_encode(setting('smtp_pass')), [235], 'الدخول (تحقق من كلمة مرور الصندوق)');
+        $ask("MAIL FROM:<$from>", [250], 'المرسل');
+        $ask("RCPT TO:<$to>", [250, 251], 'المستلم');
+        $ask('DATA', [354], 'البدء');
+        $msg = "Date: " . date('r') . "\r\nMessage-ID: <" . bin2hex(random_bytes(12)) . "@$me>\r\nTo: <$to>\r\nSubject: $subject\r\n$headers\r\n\r\n" . $body;
+        $msg = preg_replace('/\r\n|\r|\n/', "\r\n", $msg);
+        fwrite($s, preg_replace('/^\./m', '..', $msg) . "\r\n");
+        $ask('.', [250], 'الإرسال');
+        @fwrite($s, "QUIT\r\n");
+    } finally { fclose($s); }
 }
 /** بريد نصي مع مرفق واحد. */
 function send_mail_attach(string $to, string $subject, string $body, string $filename, string $bytes, string $mime = 'application/pdf'): bool {
@@ -190,7 +236,7 @@ function send_mail_attach(string $to, string $subject, string $body, string $fil
     $headers = "From: $name <$from>\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=\"$b\"";
     $msg = "--$b\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" . chunk_split(base64_encode($body))
         . "--$b\r\nContent-Type: $mime; name=\"$filename\"\r\nContent-Transfer-Encoding: base64\r\nContent-Disposition: attachment; filename=\"$filename\"\r\n\r\n" . chunk_split(base64_encode($bytes)) . "--$b--\r\n";
-    return @mail($to, '=?UTF-8?B?' . base64_encode($subject) . '?=', $msg, $headers);
+    return mail_deliver($to, '=?UTF-8?B?' . base64_encode($subject) . '?=', $msg, $headers);
 }
 /** رابط واتساب برسالة جاهزة. */
 function wa_link(string $mobile, string $text): string {

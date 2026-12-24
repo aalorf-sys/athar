@@ -1,14 +1,22 @@
 <?php
 $u = need('admin');
-$TEXT = ['site_name', 'owner_name', 'program_name', 'signer_name', 'signer_title', 'mail_from', 'sup_name', 'sup_title'];
+$TEXT = ['site_name', 'owner_name', 'program_name', 'signer_name', 'signer_title', 'mail_from', 'smtp_host', 'sup_name', 'sup_title'];
 $AREA = ['places', 'fields', 'criteria', 'privacy'];
-$NUM = ['w_geo', 'w_qual', 'w_pref', 'w_assess', 'w_skill', 'max_noms', 'sla_screen', 'sla_org', 'sla_consent', 'box_lo', 'box_hi', 'elig_age', 'upload_mb'];
+$NUM = ['w_geo', 'w_qual', 'w_pref', 'w_assess', 'w_skill', 'max_noms', 'sla_screen', 'sla_org', 'sla_consent', 'box_lo', 'box_hi', 'elig_age', 'upload_mb', 'smtp_port'];
 $BOOL = ['elig_saudi', 'elig_gosi', 'elig_cr', 'elig_hadaf', 'mail_on'];
+if (is_post() && post('act') === 'test_mail') {
+    $to = post('test_to', 120);
+    $ok = send_mail($to, 'رسالة تجربة من ' . setting('site_name'), 'وصلتك هذه الرسالة، إذن إعداد البريد في المنصة يعمل.');
+    audit('mail_test', '', 0, $ok ? 'sent' : 'failed');
+    flash($ok ? 'قبِل خادم الإرسال الرسالة. افتح بريد المستلم وتأكد من وصولها، وانظر في البريد غير المرغوب.' : 'لم تُرسل الرسالة. ' . ($GLOBALS['mail_error'] ?? 'تحقق من بريد المرسل وبريد المستلم.'), $ok ? 'ok' : 'err');
+    go(url('settings'));
+}
 if (is_post()) {
     foreach ($TEXT as $k) set_setting($k, post($k, 200));
     foreach ($AREA as $k) set_setting($k, post($k, 4000));
     foreach ($NUM as $k) set_setting($k, (string) max(0, (int) ar_digits(post($k, 5))));
     foreach ($BOOL as $k) set_setting($k, post($k) === '1' ? '1' : '0');
+    if (post('smtp_pass', 200) !== '') set_setting('smtp_pass', post('smtp_pass', 200)); // الحقل الفارغ يُبقي المحفوظ
     $r = save_upload('logo', 'logo', 'setting', 1);
     $sum = array_sum(array_map(fn($k) => (int) setting($k), ['w_geo', 'w_qual', 'w_pref', 'w_assess', 'w_skill']));
     audit('settings_save');
@@ -25,7 +33,8 @@ echo '<div class="card"><h2>أوزان المواءمة: مجموعها 100</h2>
 echo '<div class="card"><h2>المُهَل بالأيام</h2><div class="grid g3">' . $n('sla_screen', 'الفرز') . $n('sla_org', 'رد الجمعية على البطاقة', 'بعدها تنتهي البطاقة آليًا.') . $n('sla_consent', 'موافقة المتقدم على الترشيح') . '</div></div>';
 echo '<div class="card"><h2>شبكة المربعات التسعة</h2><div class="grid g2">' . $n('box_lo', 'بداية المستوى المتوسط', 'ما دونه منخفض.') . $n('box_hi', 'بداية المستوى المرتفع') . '</div></div>';
 echo '<div class="card"><h2>شروط الأهلية</h2>' . $b('elig_saudi', 'سعودي الجنسية') . $b('elig_gosi', 'غير مسجل في التأمينات الاجتماعية') . $b('elig_cr', 'لا يملك سجلًا تجاريًا') . $b('elig_hadaf', 'لم يسبق دعمه من هدف') . $n('elig_age', 'أدنى عمر', '0 لإلغاء الشرط.') . '</div>';
-echo '<div class="card"><h2>المرفقات والبريد</h2>' . $n('upload_mb', 'أقصى حجم للمرفق بالميغابايت') . $b('mail_on', 'إرسال الإشعارات بالبريد أيضًا') . f_input('mail_from', 'بريد المرسل', setting('mail_from'), ['type' => 'email', 'hint' => 'صندوق على نطاق المنصة، مع ضبط سجلي SPF و DKIM.']) . '</div>';
+echo '<div class="card"><h2>المرفقات والبريد</h2>' . $n('upload_mb', 'أقصى حجم للمرفق بالميغابايت') . $b('mail_on', 'إرسال الإشعارات بالبريد أيضًا') . f_input('mail_from', 'بريد المرسل', setting('mail_from'), ['type' => 'email', 'hint' => 'صندوق على نطاق المنصة، مع ضبط سجلي SPF و DKIM.']) . f_input('smtp_pass', 'كلمة مرور صندوق البريد', '', ['type' => 'password', 'autocomplete' => 'new-password', 'hint' => setting('smtp_pass') !== '' ? 'محفوظة. اتركها فارغة للإبقاء عليها.' : 'تُستخدم للإرسال الموثَّق. بدونها يُرسل الخادم دون توثيق وقد تُصنَّف الرسائل غير مرغوبة.']) . '<div class="grid g2">' . f_input('smtp_host', 'خادم الإرسال SMTP', setting('smtp_host'), ['dir' => 'ltr']) . $n('smtp_port', 'المنفذ') . '</div></div>';
 echo '<div class="card"><h2>إشعار الخصوصية</h2>' . f_area('privacy', 'النص الذي يوافق عليه المتقدم', setting('privacy'), ['rows' => 6]) . '</div>';
 echo '<div class="sticky-acts"><button class="btn">حفظ الإعدادات</button></div></form>';
+echo '<form method="post" class="card">' . csrf_field() . '<input type="hidden" name="act" value="test_mail"><h2>تجربة البريد</h2>' . f_input('test_to', 'أرسل رسالة تجربة إلى', '', ['type' => 'email', 'required' => true, 'hint' => 'احفظ الإعدادات أولًا.']) . '<button class="btn">أرسل رسالة تجربة</button></form>';
 page_foot();

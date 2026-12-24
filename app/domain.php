@@ -43,7 +43,7 @@ const DEFAULTS = [
     'w_geo' => '25', 'w_qual' => '25', 'w_pref' => '20', 'w_assess' => '20', 'w_skill' => '10',
     'sla_screen' => '5', 'sla_org' => '5', 'sla_consent' => '3', 'max_noms' => '3',
     'box_lo' => '50', 'box_hi' => '75',
-    'upload_mb' => '5', 'mail_on' => '0', 'mail_from' => '',
+    'upload_mb' => '5', 'mail_on' => '0', 'mail_from' => '', 'smtp_host' => 'smtp.hostinger.com', 'smtp_port' => '465', 'smtp_pass' => '',
     'elig_saudi' => '1', 'elig_age' => '18', 'elig_gosi' => '1', 'elig_cr' => '1', 'elig_hadaf' => '1',
     'form_herrmann' => '', 'form_disc' => '', 'form_holland' => '',
     'src_herrmann' => '', 'src_disc' => '', 'src_holland' => '',
