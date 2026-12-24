@@ -4,7 +4,7 @@
  */
 declare(strict_types=1);
 
-const ATHAR_VERSION = '1.0.0';
+const ATHAR_VERSION = '1.1.0';
 define('ROOT', dirname(__DIR__));
 date_default_timezone_set('Asia/Riyadh');
 mb_internal_encoding('UTF-8');
@@ -180,6 +180,17 @@ function send_mail(string $to, string $subject, string $body): bool {
     $name = '=?UTF-8?B?' . base64_encode(setting('site_name')) . '?=';
     $headers = "From: $name <$from>\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit";
     return @mail($to, '=?UTF-8?B?' . base64_encode($subject) . '?=', $body, $headers);
+}
+/** بريد نصي مع مرفق واحد. */
+function send_mail_attach(string $to, string $subject, string $body, string $filename, string $bytes, string $mime = 'application/pdf'): bool {
+    $from = setting('mail_from');
+    if ($from === '' || !filter_var($to, FILTER_VALIDATE_EMAIL)) return false;
+    $name = '=?UTF-8?B?' . base64_encode(setting('site_name')) . '?=';
+    $b = 'athar-' . bin2hex(random_bytes(12));
+    $headers = "From: $name <$from>\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=\"$b\"";
+    $msg = "--$b\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" . chunk_split(base64_encode($body))
+        . "--$b\r\nContent-Type: $mime; name=\"$filename\"\r\nContent-Transfer-Encoding: base64\r\nContent-Disposition: attachment; filename=\"$filename\"\r\n\r\n" . chunk_split(base64_encode($bytes)) . "--$b--\r\n";
+    return @mail($to, '=?UTF-8?B?' . base64_encode($subject) . '?=', $msg, $headers);
 }
 /** رابط واتساب برسالة جاهزة. */
 function wa_link(string $mobile, string $text): string {

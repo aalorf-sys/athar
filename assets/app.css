@@ -153,3 +153,23 @@ body.doc{background:#DAD8CE;font-size:11.5pt;line-height:1.75}
 }
 
 .hero-logo,.form-logo{display:block;background:#fff;border-radius:12px;padding:10px;margin:0 auto 14px;width:min(220px,70%);height:auto}
+
+/* المقاييس داخل المنصة */
+.prog{height:10px;background:var(--line);border-radius:99px;overflow:hidden;margin:10px 0}
+.prog i{display:block;height:100%;background:var(--pri2);border-radius:99px;min-width:4px}
+.tbar{position:sticky;top:54px;z-index:10;background:var(--bg);padding:8px 0 6px;margin-bottom:8px}
+.tbar .prog{margin:6px 0 4px}
+fieldset.q{border:0;border-bottom:1px solid var(--line);padding:14px 0;margin:0;min-width:0}
+fieldset.q:last-of-type{border-bottom:0}
+fieldset.q legend{font-weight:600;padding:0;margin:0 0 10px;line-height:1.7;float:right;width:100%}
+.scale,.yn{display:grid;gap:5px;clear:both}
+.scale.s11{grid-template-columns:repeat(11,1fr)} .scale.s6{grid-template-columns:repeat(6,1fr)} .yn{grid-template-columns:1fr 1fr;gap:10px}
+.scale label,.yn label{position:relative;cursor:pointer}
+.scale input,.yn input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.scale span,.yn span{display:grid;place-items:center;min-height:40px;border:1.5px solid var(--line);border-radius:9px;background:#fff;font-weight:600;font-size:.92rem}
+.yn span{min-height:46px;font-size:1rem}
+.scale input:checked+span,.yn input:checked+span{background:var(--pri);border-color:var(--pri);color:#fff}
+.scale input:focus-visible+span,.yn input:focus-visible+span{outline:3px solid var(--gold);outline-offset:2px}
+.ends{display:flex;justify-content:space-between;font-size:.78rem;color:var(--mut);margin-top:5px}
+.tips{margin:8px 0 14px;padding-inline-start:20px;color:var(--mut);font-size:.92rem}
+.tips li{margin-bottom:4px}

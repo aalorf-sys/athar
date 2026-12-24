@@ -92,6 +92,7 @@ foreach (TOOLS as $tool => $t) {
         echo '<form method="post" class="acts" style="margin-top:8px">' . csrf_field() . '<input type="hidden" name="rid" value="' . $r['id'] . '">' . (!$r['adopted'] || $r['review'] ? '<button class="btn sm ghost" name="act" value="adopt">' . ($r['review'] ? 'تأكيد الربط والاعتماد' : 'اعتماد هذه المحاولة') . '</button>' : '') . '<button class="btn sm ghost" name="act" value="unlink" data-confirm="فك ربط هذه النتيجة بالمتقدم؟">ليست له</button></form></div>';
     }
 }
+if (adopted_results($aid)) echo '<form method="post" action="' . url('report', ['id' => $aid]) . '" class="acts mt">' . csrf_field() . '<a class="btn sm ghost" target="_blank" rel="noopener" href="' . url('report', ['id' => $aid]) . '">تقرير المقاييس PDF</a><button class="btn sm ghost" name="act" value="mail" data-confirm="إرسال التقرير إلى بريد المتقدم؟">إرسال التقرير بالبريد</button></form>';
 echo '<details class="mt"><summary>إضافة نتيجة يدويًا</summary><form method="post" class="mt">' . csrf_field() . '<input type="hidden" name="act" value="manual">' . f_select('tool', 'المقياس', array_map(fn($t) => $t['name'], TOOLS), 'holland', ['noblank' => true]) . f_input('taken', 'تاريخ التطبيق', today(), ['type' => 'date']) . '<p class="hint">املأ خانات المقياس المختار فقط: هولاند R I A S E C، دسك D I S C، هيرمان A B C D.</p><div class="grid g3">';
 foreach (['R', 'I', 'A', 'S', 'E', 'C', 'D', 'B'] as $d) echo f_input('d_' . $d, 'مجموع ' . $d, '', ['inputmode' => 'decimal']);
 echo '</div><button class="btn sm">إضافة</button></form></details></div>';

@@ -102,7 +102,7 @@ if ($s === 0) {
     echo f_input('name', 'الاسم الرباعي', post('name', 150), ['required' => true, 'autocomplete' => 'name']);
     echo f_select('gender', 'الجنس', ['ذكر', 'أنثى'], post('gender'), ['required' => true]);
     echo f_input('mobile', 'رقم الجوال', post('mobile'), ['required' => true, 'inputmode' => 'tel', 'placeholder' => '05XXXXXXXX', 'autocomplete' => 'tel']);
-    echo f_input('email', 'البريد الإلكتروني', post('email', 150), ['type' => 'email', 'required' => true, 'autocomplete' => 'email', 'hint' => 'استخدم البريد نفسه عند تعبئة المقاييس، فبه تُربط نتائجك بملفك.']);
+    echo f_input('email', 'البريد الإلكتروني', post('email', 150), ['type' => 'email', 'required' => true, 'autocomplete' => 'email', 'hint' => 'يصلك عليه تقرير نتائج مقاييسك المهنية.']);
     echo '<div class="grid g2">' . f_input('pin', 'رمز الدخول: ستة أرقام', '', ['type' => 'password', 'required' => true, 'inputmode' => 'numeric', 'pattern' => '[0-9٠-٩]{6}', 'maxlength' => 6, 'autocomplete' => 'new-password']) . f_input('pin2', 'تأكيد الرمز', '', ['type' => 'password', 'required' => true, 'inputmode' => 'numeric', 'maxlength' => 6, 'autocomplete' => 'new-password']) . '</div>';
     echo '<input type="text" name="website" value="" tabindex="-1" autocomplete="off" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none" aria-hidden="true">';
     echo '<label class="chk"><input type="checkbox" name="consent" value="1" required><span>أقرّ بصحة بياناتي، وأوافق على <a href="' . url('privacy') . '" target="_blank" rel="noopener">إشعار الخصوصية</a> وعلى عرض ملفي المهني دون اسمي وبيانات تواصلي على الجمعيات المشاركة.</span></label>';

@@ -79,10 +79,9 @@ A1, A2, A3 = aids
 for i in aids:
     r = adm.post('index.php?p=applicant&id=' + i, {'act': 'screen', 'to': 'eligible', 'note': ''})
 check('screened eligible', 'سُجّلت نتيجة الفرز' in flash(r), flash(r))
-r = a1.get('index.php?p=me'); check('applicant sees assessments block', 'المقاييس المهنية' in r.text and 'لم تصل بعد' in r.text)
+r = a1.get('index.php?p=me'); check('applicant sees assessments block', 'المقاييس المهنية' in r.text and 'لم يبدأ' in r.text and 'ابدأ المقياس' in r.text)
 
 r = a1.get('index.php?p=notif'); check('stage notifications', 'بدأت مرحلة «التسجيل والأهلية»' in r.text and 'وبدأت مرحلة «التقييم المهني والمواءمة»' in r.text)
-r = a1.get('index.php?p=me'); check('notice when form link missing', 'رابط المقياس غير متاح بعد' in r.text)
 r = adm.get('index.php?p=assess&tab=sources'); check('apps script shown', 'onFormSubmit' in r.text and 'hook.php?k=' in r.text)
 check('logo served', adm.get('assets/logo.jpg').status_code == 200)
 
@@ -106,8 +105,10 @@ disc_rows.append('12/21/2026 16:00:00,ghost@example.org,' + ','.join('2' for i i
 r = adm.post('index.php?p=assess&tab=sources', {'act': 'upload', 'tool': 'disc'}, files={'csv': ('disc.csv', '\n'.join(disc_rows).encode('utf-8-sig'), 'text/csv')})
 check('disc csv: 3 new', 'جديد 3' in flash(r), flash(r))
 her = ['طابع زمني,الاسم,' + ','.join('q%d' % i for i in range(1, 57))]
-her.append('2026/12/22 10:00:00,محمد عبدالله صالح الحربي,' + ','.join(('نعم' if (i <= 14 and i % 2) or 29 <= i <= 40 else 'لا') for i in range(1, 57)))   # اسم مقارب (بدون بن)
-her.append('2026/12/22 11:00:00,سارة أحمد علي المطيري,' + ','.join(('نعم' if i <= 12 or 15 <= i <= 27 else 'لا') for i in range(1, 57)))            # اسم مطابق
+HK = {'A': [1,3,9,13,17,22,26,29,37,38,46,50,51,56], 'B': [6,10,15,18,20,23,27,34,35,39,42,44,47,53], 'C': [2,4,7,11,19,21,24,28,30,32,43,49,52,55], 'D': [5,8,12,14,16,25,31,33,36,40,41,45,48,54]}
+def hrow(yes): return ','.join('نعم' if i in yes else 'لا' for i in range(1, 57))
+her.append('2026/12/22 10:00:00,محمد عبدالله صالح الحربي,' + hrow(set(HK['C'][:12] + HK['A'][:7])))   # اسم مقارب (بدون بن): C=12, A=7
+her.append('2026/12/22 11:00:00,سارة أحمد علي المطيري,' + hrow(set(HK['B'][:13] + HK['A'][:12])))            # اسم مطابق: B=13, A=12
 r = adm.post('index.php?p=assess&tab=sources', {'act': 'upload', 'tool': 'herrmann'}, files={'csv': ('h.csv', '\n'.join(her).encode('utf-8'), 'text/csv')})
 check('herrmann csv: 2 new', 'جديد 2' in flash(r), flash(r))
 r = requests.post(B + 'hook.php?k=' + hook + '&t=holland', json={'email': 'sara@example.org', 'time': '2026-12-22 12:00:00', 'scores': {'R': 10, 'I': 30, 'A': 12, 'S': 20, 'E': 15, 'C': 44}})
@@ -163,6 +164,40 @@ r = org.get('index.php?p=org'); check('org sees direct candidate by name', 'ال
 r = adm.post('index.php?p=applicant&id=' + A2, {'act': 'nominate', 'opp': opp2}); nid2 = re.search(r'p=nom&id=(\d+)', r.text).group(1)
 r = a2.post('index.php?p=mynoms', {'id': nid2, 'act': 'no', 'reason': 'بعيد عن السكن'}); check('applicant decline', 'سُجّل اعتذارك' in flash(r), flash(r))
 r = adm.get('index.php?p=applicant&id=' + A2); check('A2 back to assessed? (needs 3 tools: has disc, holland, herrmann)', 'نتائج معتمدة' in r.text, re.findall(r'class="bdg[^"]*">([^<]+)<', r.text)[:4])
+
+# 8ب) المقاييس داخل المنصة: التعريف والمدة، حفظ التقدّم، رفض الإجابات النمطية، النتيجة الفورية، والتقرير
+r = a3.get('index.php?p=test&t=holland'); check('test intro: count + duration + start', 'ابدأ المقياس' in r.text and '<b>30</b>' in r.text and 'تقريبًا' in r.text)
+def take(u, tool, n, per, val):
+    r = u.post('index.php?p=test&t=' + tool, {'act': 'start'}, tokfrom='index.php?p=test&t=' + tool)
+    pages = -(-n // per)
+    for pg in range(1, pages + 1):
+        d = {'act': 'save', 'pg': str(pg), 'go': 'next'}
+        for i in range((pg - 1) * per, min(n, pg * per)): d['q[%d]' % i] = str(val(i))
+        r = u.post('index.php?p=test&t=' + tool, d, tokfrom='index.php?p=test&t=%s&pg=%d' % (tool, pg))
+    return r
+r = a3.post('index.php?p=test&t=holland', {'act': 'start'}, tokfrom='index.php?p=test&t=holland'); check('test started -> page 1 with progress', 'pg=1' in r.url and 'الصفحة 1 من 5' in r.text and 'class="prog"' in r.text)
+d = {'act': 'save', 'pg': '1', 'go': 'next'}; d.update({'q[%d]' % i: '7' for i in range(5)})
+r = a3.post('index.php?p=test&t=holland', d, tokfrom='index.php?p=test&t=holland&pg=1'); check('missing answer keeps page', 'pg=1' in r.url and 'بقيت عبارات' in flash(r), r.url + flash(r))
+d['q[5]'] = '7'; r = a3.post('index.php?p=test&t=holland', d, tokfrom='index.php?p=test&t=holland&pg=1'); check('page saved -> page 2', 'pg=2' in r.url and '6 من 30' in r.text, r.url)
+r = a3.get('index.php?p=test&t=holland'); check('draft resumes', 'أكمل من حيث توقفت' in r.text and 'أجبت عن 6 من 30' in r.text)
+r = a3.get('index.php?p=me'); check('me shows draft progress', 'جارٍ: 20%' in r.text and 'أكمل المقياس' in r.text)
+r = take(a3, 'holland', 30, 6, lambda i: 5); check('flat answers rejected', 'الإجابة نفسها' in flash(r), flash(r))
+SK = {'S': [6, 13, 14, 20, 24], 'E': [4, 10, 17, 27, 28]}
+r = take(a3, 'holland', 30, 6, lambda i: 9 if i + 1 in SK['S'] else (7 if i + 1 in SK['E'] else 2)); check('holland done -> instant result SE..', 'view=result' in r.url and 'الرمز' in r.text and '>SE' in r.text and 'تقدّمك في المقاييس' in r.text, r.url + flash(r))
+r = a3.get('index.php?p=notif'); check('per-test progress notification', re.search(r'أتممت مقياس هولاند: \d من 3', r.text) is not None)
+r = take(a3, 'disc', 44, 8, lambda i: 5 if i % 4 == 2 else (3 if i % 4 == 1 else 1)); check('disc done: primary S then I', 'view=result' in r.url and '>SI<' in r.text, r.url + flash(r))
+r = take(a3, 'herrmann', 56, 8, lambda i: 1 if (i + 1) in HK['C'] or (i + 1) in HK['B'][:6] else 0); check('herrmann done: C dominant', 'view=result' in r.url and 'تفضيل أحادي' in r.text and 'تقريري المهني PDF' in r.text, r.url + flash(r))
+r = a3.get('index.php?p=me'); check('me: 3 of 3 + report button', '3 من 3' in r.text and 'تقريري المهني PDF' in r.text)
+r = a3.get('index.php?p=notif'); check('report ready notification', 'تقريرك المهني جاهز' in r.text)
+r = a3.get('index.php?p=report'); open('/tmp/athar_run/report.pdf', 'wb').write(r.content)
+check('report is a PDF', r.status_code == 200 and r.headers.get('Content-Type') == 'application/pdf' and r.content[:5] == b'%PDF-', r.status_code)
+try:
+    from pypdf import PdfReader
+    pr = PdfReader(io.BytesIO(r.content)); check('report is exactly one A4 page', len(pr.pages) == 1 and abs(float(pr.pages[0].mediabox.width) - 595.28) < 1, len(pr.pages))
+except ImportError: pass
+check('staff can open applicant report', adm.get('index.php?p=report&id=' + A3).content[:5] == b'%PDF-')
+r = adm.post('index.php?p=report&id=' + A3, {'act': 'mail'}, tokfrom='index.php?p=applicant&id=' + A3); check('mail off -> clear message', 'تعذّر الإرسال' in flash(r), flash(r))
+r = adm.get('index.php?p=applicant&id=' + A3); check('staff sees platform attempts', 'داخل المنصة' in r.text and 'تقرير المقاييس PDF' in r.text)
 
 # 9) الصلاحيات
 check('applicant blocked from staff page', a1.get('index.php?p=applicants').status_code == 403)

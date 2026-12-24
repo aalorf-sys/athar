@@ -4,7 +4,6 @@ $u = need('applicant');
 $a = row('SELECT * FROM applicants WHERE id=?', [$u['applicant_id']]);
 if (!$a) fail('لا يوجد ملف متقدم مرتبط بحسابك.');
 $st = $a['status']; $stage = APP_STATUS[$st][1] ?? 1;
-$res = adopted_results((int) $a['id']);
 $pending = (int) val("SELECT COUNT(*) FROM nominations WHERE applicant_id=? AND status='proposed'", [$a['id']]);
 page_head('طلبي');
 echo '<div class="card"><div class="rowflex"><h2 style="margin:0">' . h($a['name']) . '</h2><span class="right">' . app_badge($st) . '</span></div>';
@@ -14,7 +13,7 @@ $next = match (true) {
     $st === 'pending' => ['طلبك لدى فريق البرنامج للفرز. سيصلك إشعار بالنتيجة.', '', ''],
     $st === 'ineligible' => ['لم يستوفِ طلبك شروط البرنامج: ' . $a['screen_note'], '', ''],
     $pending > 0 => ['لديك ترشيح ينتظر موافقتك.', url('mynoms'), 'عرض الترشيح'],
-    $st === 'eligible' => ['أكمل المقاييس الثلاثة أدناه بالبريد الذي سجّلت به: ' . $a['email'], '', ''],
+    $st === 'eligible' => ['أكمل المقاييس المهنية الثلاثة أدناه. هي قصيرة، وتظهر نتيجتها فورًا.', '', ''],
     $st === 'assessed' => ['اكتملت نتائجك. فريق البرنامج يبحث لك عن أنسب فرصة.', '', ''],
     $st === 'nominated' => ['بطاقتك لدى الجمعية. ننتظر ردّها.', url('mynoms'), 'ترشيحاتي'],
     in_array($st, ['prelim', 'interview', 'evaluated'], true) => ['قبلتك جمعية مبدئيًا. تابع موعد المقابلة وبيانات التواصل.', url('mynoms'), 'ترشيحاتي'],
@@ -26,15 +25,23 @@ if ($next[1] !== '') echo '<div class="acts"><a class="btn gold" href="' . $next
 echo '</div>';
 
 if (in_array($st, ['eligible', 'assessed', 'nominated', 'prelim', 'interview', 'evaluated', 'accepted'], true)) {
-    echo '<div class="card"><h2>المقاييس المهنية</h2><p class="hint">اكتب في كل مقياس بريدك نفسه: <b dir="ltr">' . h($a['email']) . '</b>. تظهر النتيجة هنا بعد وصولها.</p><ul class="list">';
+    $ts = tests_state((int) $a['id']); $total = count(TOOLS);
+    echo '<div class="card"><div class="rowflex"><h2 style="margin:0">المقاييس المهنية</h2><span class="right">' . badge($ts['done'] . ' من ' . $total, $ts['done'] >= $total ? 'ok' : 'warn') . '</span></div>';
+    echo '<div class="prog" role="progressbar" aria-valuenow="' . $ts['pct'] . '" aria-valuemin="0" aria-valuemax="100"><i style="width:' . $ts['pct'] . '%"></i></div>';
+    echo '<p class="hint">' . ($ts['done'] >= $total ? 'اكتملت مقاييسك الثلاثة. نتائجك لدى فريق البرنامج لترشيحك للفرصة الأنسب.' : ($ts['done'] === 0 && $ts['pct'] === 0 ? 'ثلاثة مقاييس قصيرة تؤديها هنا، في نحو ' . h(ar_minutes($ts['left_min'])) . ' إجمالًا. تتوقف متى شئت ويُحفظ تقدّمك.' : 'أنجزت ' . $ts['pct'] . '% من المقاييس. بقي نحو ' . h(ar_minutes($ts['left_min'])) . ' فقط.')) . '</p><ul class="list">';
     foreach (TOOLS as $k => $t) {
-        $r = $res[$k] ?? null; $link = setting('form_' . $k);
-        echo '<li><div class="row"><span class="t">' . h($t['name']) . ' ' . ($r ? badge('وصلت النتيجة', 'ok') : badge('لم تصل بعد', 'warn')) . '</span><span class="m">' . h($t['what']) . ($r ? ' · النمط الأعلى: <b dir="ltr">' . h($r['top']) . '</b> · ' . fmt_date($r['taken_at']) : '') . '</span>';
-        if ($link !== '') echo '<div class="acts" style="margin-top:8px"><a class="btn sm ' . ($r ? 'ghost' : '') . '" href="' . h($link) . '" target="_blank" rel="noopener">' . ($r ? 'إعادة المقياس' : 'ابدأ المقياس') . '</a></div>';
-        else echo '<span class="m">رابط المقياس غير متاح بعد، وسيظهر هنا عند تفعيله من فريق البرنامج.</span>';
-        echo '</div></li>';
+        $x = $ts['tools'][$k]; $r = $x['res'];
+        $bd = $x['st'] === 'draft' ? badge('جارٍ: ' . $x['pct'] . '%', 'warn') : ($r ? badge('مكتمل', 'ok') : badge('لم يبدأ'));
+        echo '<li><div class="row"><span class="t">' . h($t['name']) . ' ' . $bd . '</span><span class="m">' . h($t['what']) . ' · ' . ($r && $x['st'] !== 'draft' ? 'النمط الأعلى: <b dir="ltr">' . h($r['top']) . '</b> · ' . fmt_date($r['taken_at']) : $x['n'] . ' عبارة · نحو ' . h(ar_minutes($x['st'] === 'draft' ? $x['left'] : $x['min']))) . '</span>';
+        echo '<div class="acts" style="margin-top:8px">';
+        if ($x['st'] === 'draft') echo '<a class="btn sm" href="' . url('test', ['t' => $k]) . '">أكمل المقياس</a>';
+        elseif ($r) echo '<a class="btn sm ghost" href="' . url('test', ['t' => $k, 'view' => 'result']) . '">عرض النتيجة</a><a class="btn sm ghost" href="' . url('test', ['t' => $k]) . '">إعادة المقياس</a>';
+        else echo '<a class="btn sm" href="' . url('test', ['t' => $k]) . '">ابدأ المقياس</a>';
+        echo '</div></div></li>';
     }
-    echo '</ul></div>';
+    echo '</ul>';
+    if ($ts['done'] >= $total) echo '<div class="acts mt"><a class="btn gold" style="flex:1" href="' . url('report') . '" target="_blank" rel="noopener">تقريري المهني PDF</a></div>';
+    echo '</div>';
 }
 echo '<div class="card"><h2>مراحل الرحلة</h2><ol class="trk">';
 $desc = [1 => 'أسئلة الأهلية، والتسجيل، وفرز الطلب.', 2 => 'المقاييس الثلاثة، ثم ترشيحك لفرصة.', 3 => 'مقابلة الجمعية وقرارها.', 4 => 'استكمال الشواهد وتوقيع الاتفاقية.', 5 => 'المباشرة والمتابعة الدورية.', 6 => 'التوظيف ومتابعة الاستقرار.'];

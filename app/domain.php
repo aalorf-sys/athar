@@ -28,7 +28,7 @@ const STAGES = [1 => 'التسجيل والأهلية', 2 => 'التقييم ا�
 
 const TOOLS = [
     'holland' => ['name' => 'مقياس هولاند', 'what' => 'الميول المهنية', 'dims' => ['R' => 'العملي', 'I' => 'الباحث', 'A' => 'الفني', 'S' => 'الاجتماعي', 'E' => 'المبادر', 'C' => 'الإداري'], 'items' => 30, 'max' => 10, 'top' => 3],
-    'disc' => ['name' => 'مقياس دسك', 'what' => 'النمط السلوكي', 'dims' => ['D' => 'القيادة', 'I' => 'التأثير', 'S' => 'الثبات', 'C' => 'الدقة'], 'items' => 44, 'max' => 5, 'top' => 2],
+    'disc' => ['name' => 'مقياس دسك', 'what' => 'النمط السلوكي', 'dims' => ['D' => 'القيادة', 'I' => 'التأثير', 'S' => 'الثبات', 'C' => 'الامتثال'], 'items' => 44, 'max' => 5, 'top' => 2],
     'herrmann' => ['name' => 'مقياس هيرمان', 'what' => 'أنماط التفكير', 'dims' => ['A' => 'التحليلي', 'B' => 'التنظيمي', 'C' => 'التواصلي', 'D' => 'الإبداعي'], 'items' => 56, 'max' => 1, 'top' => 2],
 ];
 
@@ -49,7 +49,8 @@ const DEFAULTS = [
     'src_herrmann' => '', 'src_disc' => '', 'src_holland' => '',
     'key_holland' => "R: 2,7,11,18,23\nI: 8,9,16,26,29\nA: 1,3,12,15,19\nS: 6,13,14,20,24\nE: 4,10,17,27,28\nC: 5,21,22,25,30",
     'key_disc' => "D: 1,5,9,13,17,21,25,29,33,37,41\nI: 2,6,10,14,18,22,26,30,34,38,42\nS: 3,7,11,15,19,23,27,31,35,39,43\nC: 4,8,12,16,20,24,28,32,36,40,44",
-    'key_herrmann' => "A: 1-14\nB: 15-28\nC: 29-42\nD: 43-56",
+    'key_herrmann' => "A: 1,3,9,13,17,22,26,29,37,38,46,50,51,56\nB: 6,10,15,18,20,23,27,34,35,39,42,44,47,53\nC: 2,4,7,11,19,21,24,28,30,32,43,49,52,55\nD: 5,8,12,14,16,25,31,33,36,40,41,45,48,54",
+    'sup_name' => 'خالد بن سليمان الوشمي', 'sup_title' => 'مشرف مؤسسة المجمع للخدمة المجتمعية',
     'fit_map' => '{"إدارة وسكرتارية":{"holland":"C","disc":"C","herrmann":"B"},"مالية ومحاسبة":{"holland":"C,I","disc":"C","herrmann":"A,B"},"تنمية موارد مالية":{"holland":"E,S","disc":"I,D","herrmann":"C,D"},"برامج ومشاريع":{"holland":"E,S","disc":"D","herrmann":"B,D"},"تعليم وتدريب":{"holland":"S","disc":"S,I","herrmann":"C"},"اتصال وإعلام":{"holland":"A,E","disc":"I","herrmann":"D,C"},"تقنية معلومات":{"holland":"I,R","disc":"C","herrmann":"A"},"خدمة مستفيدين":{"holland":"S","disc":"S","herrmann":"C"},"موارد بشرية وتطوع":{"holland":"S,E","disc":"I,S","herrmann":"C,B"}}',
     'hook_token' => '', 'privacy' => "تجمع المنصة بياناتك لغرض واحد: ترشيحك لفرص برنامج التدريب المبتدئ بالتوظيف ومتابعة رحلتك فيه.\nيطّلع على بياناتك فريق البرنامج. والجمعيات لا ترى اسمك ولا بيانات تواصلك إلا بعد موافقتك على الترشيح وقبولها المبدئي.\nلك أن تطلب تصحيح بياناتك أو حذفها من فريق البرنامج.",
 ];
@@ -64,7 +65,8 @@ function schema(): array {
         'opportunities' => 'id PK, org_id INT, title S150, field S80, seats INT, min_qual S30, majors S255, skills TEXT, tasks TEXT, work_type S40, salary S60, terms TEXT, place S80, section S20, supervisor S150, closes_at S10, status S20, created_at S19',
         'nominations' => 'id PK, applicant_id INT, opp_id INT, org_id INT, score REAL, detail TEXT, status S20, note TEXT, decline_reason S255, created_by INT, created_at S19, consent_at S19, sent_at S19, org_at S19, interview_at S16, interview_place S200, decided_at S19, updated_at S19',
         'interviews' => 'id PK, nomination_id INT, scores TEXT, total REAL, recommend S20, notes TEXT, evaluator S150, user_id INT, created_at S19',
-        'assess_results' => 'id PK, applicant_id INT, tool S20, taken_at S19, scores TEXT, top S20, source S20, raw_hash S64, adopted INT, pinned INT, ident_email S150, ident_name S150, ident_mobile S15, match_how S20, review INT, created_at S19',
+        'assess_results' => 'id PK, applicant_id INT, tool S20, taken_at S19, scores TEXT, top S20, source S20, raw_hash S64, adopted INT, pinned INT, ident_email S150, ident_name S150, ident_mobile S15, match_how S20, review INT, created_at S19, meta TEXT',
+        'assess_drafts' => 'id PK, applicant_id INT, tool S20, answers TEXT, secs INT, started_at S19, updated_at S19',
         'notifications' => 'id PK, user_id INT, title S200, body TEXT, link S255, is_read INT, created_at S19',
         'audit' => 'id PK, user_id INT, action S60, entity S40, entity_id INT, detail TEXT, ip S45, created_at S19',
         'settings' => 'id PK, k S80, v TEXT',
@@ -75,7 +77,7 @@ function schema(): array {
 const INDEXES = [
     'users' => ['mobile', 'email'], 'applicants' => ['user_id', 'status', 'email', 'mobile', 'name_norm'], 'files' => ['owner_id'],
     'opportunities' => ['org_id', 'status'], 'nominations' => ['applicant_id', 'opp_id', 'org_id', 'status'], 'interviews' => ['nomination_id'],
-    'assess_results' => ['applicant_id', 'raw_hash'], 'notifications' => ['user_id'], 'settings' => ['k'], 'attempts' => ['ident'], 'docs' => ['entity_id'],
+    'assess_results' => ['applicant_id', 'raw_hash'], 'assess_drafts' => ['applicant_id'], 'notifications' => ['user_id'], 'settings' => ['k'], 'attempts' => ['ident'], 'docs' => ['entity_id'],
 ];
 function col_ddl(string $def, bool $mysql): string {
     [$name, $type] = explode(' ', trim($def), 2);
@@ -216,7 +218,7 @@ function match_applicant(string $email, string $mobile, string $name): array {
     }
     return [0, '', 0];
 }
-const MATCH_HOW = ['email' => 'البريد', 'mobile' => 'الجوال', 'name' => 'الاسم مطابق', 'fuzzy' => 'اسم مقارب', 'manual' => 'ربط يدوي', '' => 'غير مطابق'];
+const MATCH_HOW = ['email' => 'البريد', 'mobile' => 'الجوال', 'name' => 'الاسم مطابق', 'fuzzy' => 'اسم مقارب', 'manual' => 'ربط يدوي', 'account' => 'داخل المنصة', '' => 'غير مطابق'];
 /** يعتمد أحدث محاولة لكل مقياس ما لم يثبّت المنسق محاولة بعينها. */
 function readopt(int $applicant_id, string $tool): void {
     if (!$applicant_id) return;
@@ -452,7 +454,7 @@ function nine_place(array $idx, string $method): ?array {
 function axis_desc(array $parts): string { return implode(' + ', array_map(fn($p) => IDX_LABELS[rtrim($p, '!')], $parts)); }
 
 /* ───────────── الوثائق ───────────── */
-const DOC_KINDS = ['F01' => 'نموذج تسجيل الجمعية', 'F02' => 'نموذج تسجيل المتقدم', 'F03' => 'نموذج تحديد الاحتياج الوظيفي', 'F04' => 'نموذج تقييم المقابلة الشخصية', 'F05' => 'نموذج الترشيح والقبول', 'L01' => 'خطاب ترشيح', 'L02' => 'خطاب إحالة', 'L03' => 'خطاب قبول', 'R01' => 'تقرير الملف المهني', 'R02' => 'تقرير تحليل المواهب', 'R03' => 'تقرير المتقدمين', 'R04' => 'تقرير الفرص الوظيفية'];
+const DOC_KINDS = ['F01' => 'نموذج تسجيل الجمعية', 'F02' => 'نموذج تسجيل المتقدم', 'F03' => 'نموذج تحديد الاحتياج الوظيفي', 'F04' => 'نموذج تقييم المقابلة الشخصية', 'F05' => 'نموذج الترشيح والقبول', 'L01' => 'خطاب ترشيح', 'L02' => 'خطاب إحالة', 'L03' => 'خطاب قبول', 'R01' => 'تقرير الملف المهني', 'R02' => 'تقرير تحليل المواهب', 'R03' => 'تقرير المتقدمين', 'R04' => 'تقرير الفرص الوظيفية', 'R05' => 'تقرير المقاييس والتوجيه المهني'];
 /** رقم مرجعي ثابت لكل وثيقة: الرمز/السنة/التسلسل. */
 function doc_ref(string $kind, string $entity, int $id): string {
     $ex = row('SELECT ref FROM docs WHERE kind=? AND entity=? AND entity_id=?', [$kind, $entity, $id]);
@@ -498,3 +500,5 @@ function nine_html(string $method, array $grid, bool $names, int $maxNames = 6):
     foreach ($lv as $l) $o .= '<div class="xl">' . h($l) . '</div>';
     return $o . '</div>';
 }
+
+require __DIR__ . '/tests.php';

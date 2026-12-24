@@ -1,0 +1,21 @@
+<?php
+/* تقرير المقاييس المهنية والتوجيه المهني: صفحة PDF واحدة. للمتقدم تقريره، ولفريق البرنامج تقرير أي متقدم. */
+$u = need('applicant', 'admin', 'staff');
+$aid = $u['urole'] === 'applicant' ? (int) $u['applicant_id'] : (int) get('id');
+$a = row('SELECT * FROM applicants WHERE id=?', [$aid]);
+if (!$a) fail('المتقدم غير موجود.', 404);
+if (!adopted_results($aid)) fail('لا توجد نتائج مقاييس معتمدة لهذا المتقدم بعد.', 404);
+if ($u['urole'] !== 'applicant' && is_post() && post('act') === 'mail') {
+    $ok = send_report_email($a);
+    flash($ok ? 'أُرسل التقرير إلى بريد المتقدم.' : 'تعذّر الإرسال. فعّل البريد وحدد بريد المرسل من الإعدادات.', $ok ? 'ok' : 'err');
+    go(url('applicant', ['id' => $aid]));
+}
+require_once ROOT . '/app/report.php';
+$pdf = report_pdf($a);
+audit('print', 'applicant', $aid, 'R05');
+while (ob_get_level()) ob_end_clean();
+header('Content-Type: application/pdf');
+header('Content-Disposition: inline; filename="athar-report-' . $aid . '.pdf"');
+header('Content-Length: ' . strlen($pdf));
+echo $pdf;
+exit;
