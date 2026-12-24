@@ -1,0 +1,31 @@
+<?php
+$u = need('admin');
+$TEXT = ['site_name', 'owner_name', 'program_name', 'signer_name', 'signer_title', 'mail_from'];
+$AREA = ['places', 'fields', 'criteria', 'privacy'];
+$NUM = ['w_geo', 'w_qual', 'w_pref', 'w_assess', 'w_skill', 'max_noms', 'sla_screen', 'sla_org', 'sla_consent', 'box_lo', 'box_hi', 'elig_age', 'upload_mb'];
+$BOOL = ['elig_saudi', 'elig_gosi', 'elig_cr', 'elig_hadaf', 'mail_on'];
+if (is_post()) {
+    foreach ($TEXT as $k) set_setting($k, post($k, 200));
+    foreach ($AREA as $k) set_setting($k, post($k, 4000));
+    foreach ($NUM as $k) set_setting($k, (string) max(0, (int) ar_digits(post($k, 5))));
+    foreach ($BOOL as $k) set_setting($k, post($k) === '1' ? '1' : '0');
+    $r = save_upload('logo', 'logo', 'setting', 1);
+    $sum = array_sum(array_map(fn($k) => (int) setting($k), ['w_geo', 'w_qual', 'w_pref', 'w_assess', 'w_skill']));
+    audit('settings_save');
+    flash(is_string($r) ? 'حُفظت الإعدادات، وتعذّر رفع الشعار: ' . $r : 'حُفظت الإعدادات.' . ($sum !== 100 ? ' تنبيه: مجموع أوزان المواءمة ' . $sum . ' وليس 100.' : ''), is_string($r) ? 'err' : 'ok');
+    go(url('settings'));
+}
+$n = fn($k, $l, $hint = '') => f_input($k, $l, setting($k), ['inputmode' => 'numeric'] + ($hint ? ['hint' => $hint] : []));
+$b = fn($k, $l) => '<label class="chk"><input type="checkbox" name="' . $k . '" value="1"' . (setting($k) === '1' ? ' checked' : '') . '><span>' . h($l) . '</span></label>';
+page_head('الإعدادات');
+echo '<form method="post" enctype="multipart/form-data">' . csrf_field();
+echo '<div class="card"><h2>الهوية</h2><div class="grid g2">' . f_input('site_name', 'اسم المنصة', setting('site_name')) . f_input('program_name', 'اسم البرنامج', setting('program_name')) . f_input('owner_name', 'الجهة المشرفة', setting('owner_name')) . f_input('signer_name', 'اسم موقّع الخطابات', setting('signer_name')) . f_input('signer_title', 'صفته', setting('signer_title')) . '</div>' . f_file('logo', 'شعار الجهة المشرفة: يظهر في ترويسة الوثائق المطبوعة', ['accept' => '.png,.jpg,.jpeg,image/*']) . '</div>';
+echo '<div class="card"><h2>القوائم</h2><p class="hint">عنصر في كل سطر.</p>' . f_area('places', 'المحافظات وأماكن السكن', setting('places'), ['rows' => 6]) . f_area('fields', 'المجالات الوظيفية', setting('fields'), ['rows' => 6, 'hint' => 'عند تغيير مجال راجع جدول الربط في صفحة المقاييس.']) . f_area('criteria', 'معايير تقييم المقابلة', setting('criteria'), ['rows' => 6]) . '</div>';
+echo '<div class="card"><h2>أوزان المواءمة: مجموعها 100</h2><div class="grid g3">' . $n('w_geo', 'قرب السكن') . $n('w_qual', 'المؤهل والتخصص') . $n('w_pref', 'الرغبة في المجال') . $n('w_assess', 'توافق المقاييس') . $n('w_skill', 'المهارات والخبرات') . $n('max_noms', 'أقصى ترشيحات نشطة للمتقدم') . '</div></div>';
+echo '<div class="card"><h2>المُهَل بالأيام</h2><div class="grid g3">' . $n('sla_screen', 'الفرز') . $n('sla_org', 'رد الجمعية على البطاقة', 'بعدها تنتهي البطاقة آليًا.') . $n('sla_consent', 'موافقة المتقدم على الترشيح') . '</div></div>';
+echo '<div class="card"><h2>شبكة المربعات التسعة</h2><div class="grid g2">' . $n('box_lo', 'بداية المستوى المتوسط', 'ما دونه منخفض.') . $n('box_hi', 'بداية المستوى المرتفع') . '</div></div>';
+echo '<div class="card"><h2>شروط الأهلية</h2>' . $b('elig_saudi', 'سعودي الجنسية') . $b('elig_gosi', 'غير مسجل في التأمينات الاجتماعية') . $b('elig_cr', 'لا يملك سجلًا تجاريًا') . $b('elig_hadaf', 'لم يسبق دعمه من هدف') . $n('elig_age', 'أدنى عمر', '0 لإلغاء الشرط.') . '</div>';
+echo '<div class="card"><h2>المرفقات والبريد</h2>' . $n('upload_mb', 'أقصى حجم للمرفق بالميغابايت') . $b('mail_on', 'إرسال الإشعارات بالبريد أيضًا') . f_input('mail_from', 'بريد المرسل', setting('mail_from'), ['type' => 'email', 'hint' => 'صندوق على نطاق المنصة، مع ضبط سجلي SPF و DKIM.']) . '</div>';
+echo '<div class="card"><h2>إشعار الخصوصية</h2>' . f_area('privacy', 'النص الذي يوافق عليه المتقدم', setting('privacy'), ['rows' => 6]) . '</div>';
+echo '<div class="sticky-acts"><button class="btn">حفظ الإعدادات</button></div></form>';
+page_foot();

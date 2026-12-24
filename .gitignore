@@ -1,0 +1,6 @@
+/app/config.php
+/storage/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+.DS_Store
