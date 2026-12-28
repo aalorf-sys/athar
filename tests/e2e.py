@@ -432,6 +432,7 @@ r = org.get('index.php?p=report&id=' + A4); pc3 = re.findall(CODE.encode(), r.co
 ofid = re.search(r'p=file&(?:amp;)?id=(\d+)', adm.get('index.php?p=applicant&id=' + A2).text).group(1)
 check('org cannot open files or report of applicants it did not reveal', org.get('index.php?p=file&id=' + ofid).status_code == 403 and org.get('index.php?p=report&id=' + A2).status_code == 403)
 check('reveal is audited', 'pool_reveal' in adm.get('index.php?p=audit&a=pool_reveal').text)
+r = adm.post('index.php?p=settings', {**SET, 'pool_on': '1', 'pool_tests': '1'}); check('settings explain the pool count by reason', 'لماذا هذا العدد؟' in r.text and 'يظهرون للجمعيات الآن' in r.text and 'لم يتمّوا المقاييس الثلاثة' in r.text and 'خيار «قبل الفرز» مطفأ' in r.text, flash(r))
 adm.post('index.php?p=settings', SET); check('pool: disabled again', org.get('index.php?p=pool').status_code == 404)
 # سجل النسخ: معرّف وبصمة لكل تصدير، وروابط تنتهي، وأداة التحقق
 r = adm.get('index.php?p=xport&x=1'); XB = r.content; z = zipfile.ZipFile(io.BytesIO(XB)); core = z.read('docProps/core.xml').decode(); s1 = z.read('xl/worksheets/sheet1.xml').decode()

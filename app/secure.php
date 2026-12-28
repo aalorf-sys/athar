@@ -217,3 +217,28 @@ function pool_rows(): array {
     }
     return $out;
 }
+
+/** لماذا يظهر هذا العدد؟ يوزّع المطابقين لحصر السكن والمؤهل والجنس على أسباب ظهورهم أو غيابهم. */
+function pool_explain(): array {
+    $w = ["status<>'draft'"]; $p = [];
+    foreach (['pool_places' => 'place', 'pool_quals' => 'qual'] as $k => $col) { $l = setting_list($k); if ($l) { $w[] = $col . ' IN (' . implode(',', array_fill(0, count($l), '?')) . ')'; array_push($p, ...$l); } }
+    if (in_array(setting('pool_gender'), ['ذكر', 'أنثى'], true)) { $w[] = 'gender=?'; $p[] = setting('pool_gender'); }
+    $done = []; foreach (rows('SELECT applicant_id, COUNT(*) AS c FROM assess_results WHERE adopted=1 GROUP BY applicant_id') as $r) $done[(int) $r['applicant_id']] = (int) $r['c'];
+    $o = ['المطابقون لحصر السكن والمؤهل والجنس' => 0, 'يظهرون للجمعيات الآن' => 0, 'لم يتمّوا المقاييس الثلاثة' => 0, 'بانتظار الفرز، وخيار «قبل الفرز» مطفأ' => 0, 'بانتظار الفرز، وإجاباتهم لا تطابق شروط الأهلية الحالية' => 0, 'مطلوب منهم استكمال' => 0, 'غير مستوفين بقرار الفرز' => 0, 'في مرحلة القبول المبدئي أو المقابلة أو القبول' => 0, 'منسحبون' => 0];
+    $pre = setting('pool_pre') === '1'; $tests = setting('pool_tests') === '1'; $why = [];
+    foreach (rows('SELECT * FROM applicants WHERE ' . implode(' AND ', $w), $p) as $a) {
+        $o['المطابقون لحصر السكن والمؤهل والجنس']++; $st = $a['status'];
+        if ($tests && ($done[(int) $a['id']] ?? 0) < count(TOOLS)) { $o['لم يتمّوا المقاييس الثلاثة']++; continue; }
+        if ($st === 'pending') {
+            if (!$pre) { $o['بانتظار الفرز، وخيار «قبل الفرز» مطفأ']++; continue; }
+            $iss = eligibility_issues($a); if ($iss) { $o['بانتظار الفرز، وإجاباتهم لا تطابق شروط الأهلية الحالية']++; foreach ($iss as $i) $why[$i] = ($why[$i] ?? 0) + 1; continue; }
+            $o['يظهرون للجمعيات الآن']++;
+        } elseif (in_array($st, ['eligible', 'assessed', 'nominated'], true)) $o['يظهرون للجمعيات الآن']++;
+        elseif ($st === 'incomplete') $o['مطلوب منهم استكمال']++;
+        elseif ($st === 'ineligible') $o['غير مستوفين بقرار الفرز']++;
+        elseif ($st === 'withdrawn') $o['منسحبون']++;
+        else $o['في مرحلة القبول المبدئي أو المقابلة أو القبول']++;
+    }
+    arsort($why);
+    return [$o, $why];
+}
