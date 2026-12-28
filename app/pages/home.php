@@ -4,7 +4,7 @@ if (me()) go(home_for(role()));
 if (get('ref') !== '') $_SESSION['ref'] = get('ref', 20);
 $jobs = live_jobs([], 3); $njobs = count(live_jobs());
 $norgs = (int) val("SELECT COUNT(*) FROM orgs WHERE status='approved'");
-$owner = setting('owner_name'); $prog = setting('program_name');
+$owner = setting('owner_name'); $prog = setting('program_name'); $ist = intake_state();
 page_head(setting('site_name'), ['notitle' => true, 'class' => 'landing', 'desc' => 'منصة أثر تصل الباحثين عن عمل بالجمعيات الأهلية عبر مسارين: ' . $prog . '، والفرص الوظيفية الشاغرة.']);
 ?>
 <section class="lp-hero"><div class="in">
@@ -15,7 +15,7 @@ page_head(setting('site_name'), ['notitle' => true, 'class' => 'landing', 'desc'
     <a class="door a" href="<?= url('apply') ?>">
       <h2><?= h($prog) ?></h2>
       <p>للباحث عن بداية مهنية. تسجّل مرة واحدة، وتؤدي ثلاثة مقاييس مهنية تعرّفك بميولك، ثم نرشّحك للجمعية الأنسب لك.</p>
-      <span class="go">سجّل متقدمًا</span>
+      <span class="go"><?= $ist['open'] ? 'سجّل متقدمًا' : 'الاستقبال متوقف حاليًّا' ?></span>
     </a>
     <a class="door b" href="<?= url('jobs') ?>">
       <h2>الفرص الوظيفية الشاغرة</h2>
@@ -23,6 +23,7 @@ page_head(setting('site_name'), ['notitle' => true, 'class' => 'landing', 'desc'
       <span class="go"><?= $njobs ? 'تصفّح ' . h(ar_count($njobs, 'الفرصة المنشورة', 'الفرصتين المنشورتين', 'فرص منشورة')) : 'تصفّح الفرص' ?></span>
     </a>
   </div>
+  <?php if ($ist['msg'] !== ''): ?><p class="lp-closed"><?= h($prog) ?>: <?= h($ist['msg']) ?></p><?php endif ?>
   <p class="lp-have">لديك حساب؟ <a href="<?= url('login') ?>">ادخل من هنا</a>. قدّمت على وظيفة؟ <a href="<?= url('jobtrack') ?>">تابع طلبك</a>.</p>
 </div></section>
 

@@ -4,7 +4,7 @@
  */
 declare(strict_types=1);
 
-const ATHAR_VERSION = '1.2.0';
+const ATHAR_VERSION = '1.3.0';
 define('ROOT', dirname(__DIR__));
 date_default_timezone_set('Asia/Riyadh');
 mb_internal_encoding('UTF-8');

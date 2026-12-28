@@ -5,6 +5,12 @@ if ($u && $u['urole'] !== 'applicant') go(home_for($u['urole']));
 if (get('ref') !== '') $_SESSION['ref'] = get('ref', 20);
 $a = $u ? row('SELECT * FROM applicants WHERE id=?', [$u['applicant_id']]) : null;
 if ($a && !in_array($a['status'], ['draft', 'incomplete'], true)) go(url('me'));
+$ist = intake_state();
+if (!$ist['open'] && (!$a || $a['status'] === 'draft')) {
+    page_head('استقبال الطلبات');
+    echo '<div class="card"><h2>استقبال طلبات التسجيل متوقف</h2><p>' . h($ist['msg']) . '</p>' . ($a ? '<p class="hint">بياناتك التي أدخلتها محفوظة، وتكمل طلبك وترسله حين يُفتح الاستقبال.</p>' : '') . '<div class="acts"><a class="btn" href="' . url('jobs') . '">تصفّح الفرص الوظيفية</a><a class="btn ghost" href="' . url($a ? 'me' : 'home') . '">العودة</a></div></div>';
+    page_foot(); return;
+}
 $s = $a ? max(2, min(4, (int) get('s') ?: 2)) : (isset($_SESSION['elig']) && get('s') === '1' ? 1 : 0);
 $yn = ['0' => 'لا', '1' => 'نعم'];
 $err = [];

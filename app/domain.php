@@ -34,6 +34,7 @@ const TOOLS = [
 
 const DEFAULTS = [
     'site_name' => 'منصة أثر',
+    'intake' => 'open', 'intake_from' => '', 'intake_until' => '', 'intake_msg' => '', 'admin_results' => '1',
     'owner_name' => 'مؤسسة المجمع للخدمة المجتمعية بمحافظة عيون الجواء',
     'program_name' => 'برنامج التدريب المبتدئ بالتوظيف',
     'signer_name' => '', 'signer_title' => 'مدير البرنامج',
@@ -464,7 +465,7 @@ function nine_place(array $idx, string $method): ?array {
 function axis_desc(array $parts): string { return implode(' + ', array_map(fn($p) => IDX_LABELS[rtrim($p, '!')], $parts)); }
 
 /* ───────────── الوثائق ───────────── */
-const DOC_KINDS = ['F01' => 'نموذج تسجيل الجمعية', 'F02' => 'نموذج تسجيل المتقدم', 'F03' => 'نموذج تحديد الاحتياج الوظيفي', 'F04' => 'نموذج تقييم المقابلة الشخصية', 'F05' => 'نموذج الترشيح والقبول', 'L01' => 'خطاب ترشيح', 'L02' => 'خطاب إحالة', 'L03' => 'خطاب قبول', 'R01' => 'تقرير الملف المهني', 'R02' => 'تقرير تحليل المواهب', 'R03' => 'تقرير المتقدمين', 'R04' => 'تقرير الفرص الوظيفية', 'R05' => 'تقرير المقاييس والتوجيه المهني'];
+const DOC_KINDS = ['F01' => 'نموذج تسجيل الجمعية', 'F02' => 'نموذج تسجيل المتقدم', 'F03' => 'نموذج تحديد الاحتياج الوظيفي', 'F04' => 'نموذج تقييم المقابلة الشخصية', 'F05' => 'نموذج الترشيح والقبول', 'F06' => 'استمارة المقابلة الشخصية', 'L01' => 'خطاب ترشيح', 'L02' => 'خطاب إحالة', 'L03' => 'خطاب قبول', 'R01' => 'تقرير الملف المهني', 'R02' => 'تقرير تحليل المواهب', 'R03' => 'تقرير المتقدمين', 'R04' => 'تقرير الفرص الوظيفية', 'R05' => 'تقرير المقاييس والتوجيه المهني'];
 /** رقم مرجعي ثابت لكل وثيقة: الرمز/السنة/التسلسل. */
 function doc_ref(string $kind, string $entity, int $id): string {
     $ex = row('SELECT ref FROM docs WHERE kind=? AND entity=? AND entity_id=?', [$kind, $entity, $id]);
@@ -513,3 +514,5 @@ function nine_html(string $method, array $grid, bool $names, int $maxNames = 6):
 
 require __DIR__ . '/tests.php';
 require __DIR__ . '/jobs.php';
+require __DIR__ . '/xlsx.php';
+require __DIR__ . '/xport.php';

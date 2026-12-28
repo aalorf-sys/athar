@@ -17,6 +17,7 @@ echo '<select name="st" aria-label="الحالة"><option value="">كل الحا
 echo '<select name="pl" aria-label="المحافظة"><option value="">كل المحافظات</option>'; foreach (setting_list('places') as $x) echo '<option' . ($pl === $x ? ' selected' : '') . '>' . h($x) . '</option>'; echo '</select>';
 echo '<select name="tr" aria-label="المسار"><option value="">كل المسارات</option><option value="open"' . ($tr === 'open' ? ' selected' : '') . '>ترشح فردي</option><option value="direct"' . ($tr === 'direct' ? ' selected' : '') . '>ترشيح الجمعية مباشرة</option></select>';
 echo '<button class="btn sm">تصفية</button><a class="btn sm ghost" href="' . url('reports', ['x' => 'applicants'] + $keep) . '">تصدير</a></form>';
+echo '<p><a class="btn sm ghost" href="' . url('xport') . '">الفرز المتقدم والتصدير إلى Excel</a></p>';
 echo '<p class="hint">العدد: ' . $total . '</p>';
 if (!$list) echo '<div class="empty"><h2>لا نتائج</h2><p>غيّر التصفية أو البحث.</p></div>';
 echo '<ul class="list">';
