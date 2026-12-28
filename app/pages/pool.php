@@ -66,8 +66,7 @@ $per = 30; $pg = max(1, (int) get('pg')); $total = count($list); $page = array_s
 audit('pool_view', 'org', (int) $u['org_id'], count($page) . ' من ' . $total . ($keep ? ' · ' . implode('، ', $keep) : ''));
 
 page_head('المتقدمون المستوفون');
-echo watermark();
-echo '<p class="hint">بيانات مهنية لغرض التوظيف في البرنامج وحده. لا تُنسخ ولا تُتداول خارج الجمعية، وكل اطّلاع عليها مسجَّل باسم المستخدم. ' . ($canReveal ? 'إظهار وسيلة التواصل لأي متقدم يُسجَّل باسمكم ويُبلَّغ به المتقدم. أظهرتم اليوم ' . $today . ' من ' . $cap . '.' : 'وسائل الاتصال والمرفقات تظهر بعد الترشيح والقبول المبدئي.') . '</p>';
+echo '<p class="hint">بيانات مهنية لغرض التوظيف في البرنامج وحده. لا تُنسخ ولا تُتداول خارج الجمعية. كل اطّلاع مسجَّل باسم المستخدم، وكل ملف تنزّلونه يحمل ختمًا ومعرّفًا باسمكم. ' . ($canReveal ? 'إظهار وسيلة التواصل لأي متقدم يُسجَّل باسمكم ويُبلَّغ به المتقدم. أظهرتم اليوم ' . $today . ' من ' . $cap . '.' : 'وسائل الاتصال والمرفقات تظهر بعد الترشيح والقبول المبدئي.') . '</p>';
 $opt = fn(string $k, string $lab, array $vals, string $cur, array $labels = []) => '<label class="fld"><span>' . h($lab) . '</span><select name="' . $k . '"><option value="">الكل</option>' . implode('', array_map(fn($v) => '<option value="' . h($v) . '"' . ($cur === $v ? ' selected' : '') . '>' . h($labels[$v] ?? $v) . '</option>', $vals)) . '</select></label>';
 $uniq = fn(string $c) => array_values(array_unique(array_filter(array_column($all, $c), 'strlen')));
 $nin = fn(string $k, string $lab, ?int $v) => f_input($k, $lab, $v === null ? '' : (string) $v, ['inputmode' => 'numeric', 'id' => 'pf_' . $k]);
@@ -81,17 +80,30 @@ echo '<p class="hint">العدد: ' . $total . '</p>';
 if (!$page) echo '<div class="empty"><h2>لا متقدمين مطابقين</h2><p>غيّر التصفية، أو عد لاحقًا.</p></div>';
 foreach ($page as $d) {
     $a = $d['a']; $aid = (int) $a['id']; $pre = $a['status'] === 'pending'; $done = $d['done']; $fits = $d['fits']; $open = $canReveal && isset($shown[$aid]);
-    echo '<div class="card" id="a' . $aid . '"><h2>' . h($open ? $a['name'] : pool_label($a)) . ' ' . badge($pre ? 'قبل الفرز' : 'مستوفٍ', $pre ? 'warn' : 'ok') . (isset($mine[$aid]) ? ' ' . badge('أبديتم اهتمامكم', 'ok') : '') . '</h2>';
-    echo kv(array_filter(($fit !== '' && isset($fits[$fit]) ? ['توافقه مع «' . $fit . '»' => $fits[$fit] . ' من 100'] : []) + ['المؤهل' => trim($a['qual'] . ' ' . $a['major']) . ($d['gpa'] !== null ? ' · المعدل ' . $d['gpa'] . '%' : ''), 'السكن' => $a['place'], 'الجنس والعمر' => trim($a['gender'] . ($d['age'] ? ' · ' . $d['age'] . ' سنة' : '')), 'الخبرة' => (int) $a['exp_years'] ? (int) $a['exp_years'] . ' سنة' . ($a['exp_text'] !== '' ? ' · ' . $a['exp_text'] : '') : 'بلا خبرة', 'المهارات' => $a['skills'], 'الرغبات' => $a['prefs'], 'نتائج المقاييس' => $d['tops'] ? implode(' · ', $d['tops']) : 'أنجز ' . $done . ' من ' . count(TOOLS), 'أنسب المجالات' => implode('، ', array_map(fn($k, $v) => $k . ' ' . $v, array_keys(array_slice($fits, 0, 3, true)), array_slice($fits, 0, 3, true)))], 'strlen'));
-    if ($open) { $wa = '966' . substr((string) $a['mobile'], 1);
-        echo '<div class="pool-contact"><a class="btn sm" href="tel:' . h($a['mobile']) . '" dir="ltr">' . h($a['mobile']) . '</a><a class="btn sm ghost" href="https://wa.me/' . h($wa) . '" rel="noopener noreferrer" target="_blank">واتساب</a><a class="btn sm ghost" href="mailto:' . h($a['email']) . '" dir="ltr">' . h($a['email']) . '</a><a class="btn sm gold" href="' . h(url('print', ['doc' => 'F06', 'id' => $aid])) . '">اطبع استمارة المقابلة</a></div>'; }
-    elseif ($canReveal) echo '<form method="post" action="' . url('pool') . '" class="pool-reveal">' . csrf_field() . '<input type="hidden" name="act" value="reveal"><input type="hidden" name="aid" value="' . $aid . '"><input type="hidden" name="pg" value="' . $pg . '"><button class="btn sm">أظهر الاسم ووسيلة التواصل</button></form>';
+    $chips = fn(string $txt, string $cls = '') => implode('', array_map(fn($x) => '<li' . ($cls ? ' class="' . $cls . '"' : '') . '>' . h($x) . '</li>', array_filter(array_map('trim', preg_split('/[،,\n؛;]+/u', $txt) ?: []), 'strlen')));
+    echo '<article class="card pc" id="a' . $aid . '"><header class="pc-h"><div><h2>' . h($open ? $a['name'] : pool_label($a)) . '</h2><p class="pc-sub">' . h(implode(' · ', array_filter([$a['gender'], $d['age'] ? $d['age'] . ' سنة' : '', $a['place']], 'strlen'))) . '</p></div><div class="pc-b">' . badge($pre ? 'قبل الفرز' : 'مستوفٍ', $pre ? 'warn' : 'ok') . (isset($mine[$aid]) ? badge('أبديتم اهتمامكم', 'ok') : '') . '</div></header>';
+    if ($fit !== '' && isset($fits[$fit])) echo '<div class="pc-fit"><span>توافقه مع «' . h($fit) . '»</span><b>' . $fits[$fit] . ' من 100</b><i><u style="width:' . $fits[$fit] . '%"></u></i></div>';
+    echo '<div class="pc-facts"><div><span>المؤهل</span><b>' . h(trim($a['qual'] . ' ' . $a['major'])) . '</b></div><div><span>المعدل</span><b>' . ($d['gpa'] !== null ? $d['gpa'] . '%' : 'غير مذكور') . '</b></div><div><span>الخبرة</span><b>' . ((int) $a['exp_years'] ? (int) $a['exp_years'] . ' سنة' : 'بلا خبرة') . '</b></div></div>';
+    if ((int) $a['exp_years'] && trim((string) $a['exp_text']) !== '') echo '<p class="pc-note">' . h($a['exp_text']) . '</p>';
+    if (trim((string) $a['skills']) !== '') echo '<div class="pc-sec"><span>المهارات</span><ul class="pc-chips">' . $chips((string) $a['skills']) . '</ul></div>';
+    if (trim((string) $a['prefs']) !== '') echo '<div class="pc-sec"><span>الرغبات</span><ul class="pc-chips">' . $chips((string) $a['prefs'], 'g') . '</ul></div>';
+    if ($d['tops']) { echo '<div class="pc-sec"><span>نتائج المقاييس</span><div class="pc-tests">'; foreach ($d['tops'] as $t) { [$tn, $tv] = explode(': ', $t, 2); echo '<div><small>' . h($tn) . '</small><b>' . h($tv) . '</b></div>'; } echo '</div></div>'; }
+    else echo '<div class="pc-sec"><span>نتائج المقاييس</span><p class="pc-note">أنجز ' . $done . ' من ' . count(TOOLS) . '</p></div>';
+    if ($fits) { echo '<div class="pc-sec"><span>أنسب المجالات</span><ul class="pc-bars">'; foreach (array_slice($fits, 0, 3, true) as $k => $v) echo '<li><span>' . h($k) . '</span><i><u style="width:' . $v . '%"></u></i><b>' . $v . '</b></li>'; echo '</ul></div>'; }
+    if ($open) {
+        $wa = '966' . substr((string) $a['mobile'], 1);
+        echo '<div class="pc-sec pc-open"><span>التواصل</span><div class="pool-contact"><a class="btn sm" href="tel:' . h($a['mobile']) . '" dir="ltr">' . h($a['mobile']) . '</a><a class="btn sm ghost" href="https://wa.me/' . h($wa) . '" rel="noopener noreferrer" target="_blank">واتساب</a><a class="btn sm ghost" href="mailto:' . h($a['email']) . '" dir="ltr">' . h($a['email']) . '</a></div>';
+        echo '<span>المستندات</span><div class="pool-contact pc-docs">'; $cnt = [];
+        foreach (rows("SELECT id, kind FROM files WHERE owner='applicant' AND owner_id=? ORDER BY id", [$aid]) as $fl) { $k = isset(XP_FILEKINDS[$fl['kind']]) ? $fl['kind'] : 'other'; $cnt[$k] = ($cnt[$k] ?? 0) + 1; echo '<a class="btn sm ghost" href="' . h(url('file', ['id' => $fl['id']])) . '">' . h(XP_FILEKINDS[$k] . ($cnt[$k] > 1 ? ' ' . $cnt[$k] : '')) . '</a>'; }
+        if ($d['done']) echo '<a class="btn sm ghost" href="' . h(url('report', ['id' => $aid])) . '">تقرير المقاييس PDF</a>';
+        echo '<a class="btn sm gold" href="' . h(url('print', ['doc' => 'F06', 'id' => $aid])) . '">اطبع استمارة المقابلة</a></div></div>';
+    } elseif ($canReveal) echo '<form method="post" action="' . url('pool') . '" class="pool-reveal">' . csrf_field() . '<input type="hidden" name="act" value="reveal"><input type="hidden" name="aid" value="' . $aid . '"><input type="hidden" name="pg" value="' . $pg . '"><button class="btn sm">أظهر الاسم ووسيلة التواصل والمستندات</button></form>';
     if (!isset($mine[$aid])) {
         echo '<details><summary class="btn sm ghost">أبدِ اهتمامك</summary><form method="post" action="' . url('pool') . '">' . csrf_field() . '<input type="hidden" name="act" value="interest"><input type="hidden" name="aid" value="' . $aid . '">';
         if ($opps) echo f_select('opp', 'لأي فرصة؟', array_column($opps, 'title', 'id'), '', ['id' => 'opp' . $aid]);
         echo f_input('note', 'ملاحظة لفريق البرنامج', '', ['id' => 'nt' . $aid]) . '<button class="btn sm">أرسل الاهتمام</button></form></details>';
     }
-    echo '</div>';
+    echo '</article>';
 }
 echo pager($total, $per, $pg, $keep);
 page_foot();

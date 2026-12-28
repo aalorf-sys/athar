@@ -398,7 +398,7 @@ r = org.get('index.php?p=org'); check('pool: link on org home', 'p=pool' in r.te
 r = org.get('index.php?p=pool'); t = r.text
 check('pool: shows screened applicants, masked', r.status_code == 200 and 'متقدم رقم م-' + B2 in t and 'السبيعي' not in t and '0522222232' not in t and 'faisal@example.org' not in t and 'p=file' not in t, r.status_code)
 check('pool: unscreened and incomplete hidden', 'م-' + B1 + ' ' not in t and 'م-' + A5 + ' ' not in t and 'هند' not in t)
-check('pool: visible watermark with viewer identity', 'class="wm"' in t)
+check('pool: no on-screen stamp on web pages', 'class="wm"' not in t)
 check('pool: staff/applicant/viewer cannot open', adm.get('index.php?p=pool').status_code == 403 and a1.get('index.php?p=pool').status_code == 403 and vw.get('index.php?p=pool').status_code == 403)
 r = org.post('index.php?p=pool', {'act': 'interest', 'aid': B2, 'opp': '0', 'note': 'مناسب لقسم البرامج'}); check('pool: interest recorded', 'سُجّل اهتمامكم' in flash(r) and 'أبديتم اهتمامكم' in r.text, flash(r))
 r = org.post('index.php?p=pool', {'act': 'interest', 'aid': B2, 'opp': '0', 'note': ''}); check('pool: no duplicate interest', 'سبق أن أبديتم' in flash(r), flash(r))
@@ -409,7 +409,7 @@ adm.post('index.php?p=settings', {**SET, 'pool_on': '1', 'pool_name': 'first', '
 t = org.get('index.php?p=pool').text; check('pool: rule = before screening + females + first name', 'جود · م-' + B8 in t and 'العنزي' not in t and 'قبل الفرز' in t and 'م-' + B2 not in t, re.findall(r'<h2>([^<]+)', t)[:6])
 adm.post('index.php?p=settings', {**SET, 'pool_on': '1', 'pool_tests': '1'}); t = org.get('index.php?p=pool').text; check('pool: tests-complete rule', 'م-' + B2 not in t and 'م-' + A4 in t, re.findall(r'<h2>([^<]+)', t)[:6])
 adm.post('index.php?p=settings', {**SET, 'pool_on': '1', 'pool_pre': '1', 'pool_tests': '1', 'pool_places': 'بريدة'}); t = org.get('index.php?p=pool').text
-check('pool: place + tests rule, contact hidden while option off', 'م-' + A4 in t and 'أظهر الاسم ووسيلة التواصل' not in t and '0522222224' not in t, re.findall(r'<h2>([^<]+)', t)[:6])
+check('pool: place + tests rule, contact hidden while option off', 'م-' + A4 in t and 'أظهر الاسم ووسيلة التواصل' not in t and '0522222224' not in t and 'p=file' not in t, re.findall(r'<h2>([^<]+)', t)[:6])
 r = org.post('index.php?p=pool', {'act': 'reveal', 'aid': A4}); check('pool: reveal refused while option off', 'غير متاحة' in flash(r) and '0522222224' not in r.text, flash(r))
 adm.post('index.php?p=settings', {**SET, 'pool_on': '1', 'pool_tests': '1', 'pool_contact': '1', 'pool_cap': '1'}); t = org.get('index.php?p=pool').text
 check('pool: reveal button shown, contact still hidden', 'أظهر الاسم ووسيلة التواصل' in t and '0522222224' not in t and 'noura@example.org' not in t)
@@ -423,8 +423,14 @@ t = org.get('index.php?p=pool').text; check('pool: card shows test summary, top 
 t = org.get('index.php?p=pool&fit=برامج ومشاريع').text; f1 = re.findall(r'توافقه مع «برامج ومشاريع»</dt><dd>(\d+) من 100', t) or re.findall(r'توافقه مع «برامج ومشاريع».{0,40}?(\d+) من 100', t, re.S)
 check('pool: choosing a field ranks by fit, highest first', len(f1) >= 2 and [int(x) for x in f1] == sorted([int(x) for x in f1], reverse=True), f1)
 t = org.get('index.php?p=pool&fit=برامج ومشاريع&fit1=101').text; check('pool: minimum-fit filter', 'لا متقدمين مطابقين' in t)
-t = org.get('index.php?p=pool&only=shown').text; check('pool: "those I revealed" filter', 'نورة سعد محمد القحطاني' in t and t.count('<div class="card" id="a') == 1, t.count('<div class="card" id="a'))
+t = org.get('index.php?p=pool&only=shown').text; check('pool: "those I revealed" filter', 'نورة سعد محمد القحطاني' in t and t.count('<article class="card pc" id="a') == 1, t.count('<article class="card pc" id="a'))
 t = org.get('index.php?p=pool&age1=40').text; check('pool: age filter', 'لا متقدمين مطابقين' in t)
+t = org.get('index.php?p=pool&only=shown').text; fls = re.findall(r'p=file&amp;id=(\d+)', t)
+check('pool: revealed card has CV + certificate + report + interview-form buttons', len(fls) >= 2 and 'السيرة الذاتية' in t and 'شهادة المؤهل' in t and 'p=report&amp;id=' + A4 in t and 'doc=F06&amp;id=' + A4 in t, fls)
+r = org.get('index.php?p=file&id=' + fls[0]); check('org opens attachment of revealed applicant, registered under the org', r.status_code == 200 and 'جمعية الاختبار الأهلية' in adm.get('index.php?p=issues&k=file').text, r.status_code)
+r = org.get('index.php?p=report&id=' + A4); pc3 = re.findall(CODE.encode(), r.content.replace(b'\x00', b'')); check('org gets stamped PDF report of revealed applicant', r.content[:5] == b'%PDF-' and len(pc3) > 0)
+ofid = re.search(r'p=file&(?:amp;)?id=(\d+)', adm.get('index.php?p=applicant&id=' + A2).text).group(1)
+check('org cannot open files or report of applicants it did not reveal', org.get('index.php?p=file&id=' + ofid).status_code == 403 and org.get('index.php?p=report&id=' + A2).status_code == 403)
 check('reveal is audited', 'pool_reveal' in adm.get('index.php?p=audit&a=pool_reveal').text)
 adm.post('index.php?p=settings', SET); check('pool: disabled again', org.get('index.php?p=pool').status_code == 404)
 # سجل النسخ: معرّف وبصمة لكل تصدير، وروابط تنتهي، وأداة التحقق

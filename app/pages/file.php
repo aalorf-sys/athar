@@ -6,7 +6,8 @@ if (!$f) fail('الملف غير موجود.', 404);
 $ok = is_staff() || $f['owner'] === 'setting';
 if (!$ok && $f['owner'] === 'applicant') {
     if ($u['urole'] === 'applicant') $ok = (int) $u['applicant_id'] === (int) $f['owner_id'];
-    elseif ($u['urole'] === 'org') $ok = (bool) val("SELECT COUNT(*) FROM nominations WHERE applicant_id=? AND org_id=? AND status IN ('prelim','interview','evaluated','accepted')", [$f['owner_id'], $u['org_id']]);
+    elseif ($u['urole'] === 'org') $ok = (bool) val("SELECT COUNT(*) FROM nominations WHERE applicant_id=? AND org_id=? AND status IN ('prelim','interview','evaluated','accepted')", [$f['owner_id'], $u['org_id']])
+        || (setting('pool_on') === '1' && setting('pool_contact') === '1' && (bool) val('SELECT COUNT(*) FROM reveals WHERE org_id=? AND applicant_id=?', [$u['org_id'], $f['owner_id']]));
 }
 if (!$ok && $f['owner'] === 'org') $ok = $u['urole'] === 'org' && (int) $u['org_id'] === (int) $f['owner_id'];
 if (!$ok && $f['owner'] === 'opp') $ok = $u['urole'] === 'org' && (int) val('SELECT org_id FROM opportunities WHERE id=?', [$f['owner_id']]) === (int) $u['org_id'];
