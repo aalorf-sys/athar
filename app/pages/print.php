@@ -41,7 +41,9 @@ if (in_array($doc, ['F04', 'F05', 'L01', 'L03'], true)) {
     if (in_array($doc, ['L01', 'L03'], true) && !$staff) fail('الخطابات تصدرها إدارة البرنامج.', 403);
 } elseif (in_array($doc, ['F02', 'R01', 'L02', 'F06'], true)) {
     $a = row('SELECT * FROM applicants WHERE id=?', [$id]); if (!$a) fail('المتقدم غير موجود.', 404);
-    if (!$staff && !($doc === 'F02' && $u['urole'] === 'applicant' && (int) $u['applicant_id'] === $id)) fail('لا تملك صلاحية هذه الوثيقة.', 403);
+    $orgF06 = $doc === 'F06' && $u['urole'] === 'org' && setting('pool_on') === '1' && (bool) val('SELECT COUNT(*) FROM reveals WHERE org_id=? AND applicant_id=?', [(int) $u['org_id'], $id]);
+    if ($orgF06) $g = row('SELECT * FROM orgs WHERE id=?', [$u['org_id']]);
+    if (!$staff && !$orgF06 && !($doc === 'F02' && $u['urole'] === 'applicant' && (int) $u['applicant_id'] === $id)) fail('لا تملك صلاحية هذه الوثيقة.', 403);
 } elseif ($doc === 'F01') {
     $g = row('SELECT * FROM orgs WHERE id=?', [$id]); if (!$g) fail('الجمعية غير موجودة.', 404);
     if (!$staff && !($u['urole'] === 'org' && (int) $u['org_id'] === $id)) fail('لا تملك صلاحية هذه الوثيقة.', 403);
@@ -88,14 +90,14 @@ if ($doc === 'F01') {
     $sig(['المقيّم' => $iv['evaluator'] ?? '', 'مسؤول التوظيف' => $g['rec_name']]); $close($ref);
 } elseif ($doc === 'F06') {
     $ref = doc_ref($doc, 'applicant', $id); $open(DOC_KINDS[$doc], $ref);
-    $tbl(['المتقدم' => $a['name'], 'الجوال' => $a['mobile'], 'المؤهل' => $a['qual'], 'التخصص' => $a['major'], 'السكن' => $a['place'], 'سنوات الخبرة' => (int) $a['exp_years'], 'الجهة المقابِلة' => '', 'الوظيفة أو المجال' => '', 'تاريخ المقابلة' => '', 'المكان أو الوسيلة' => '']);
+    $tbl(['المتقدم' => $a['name'], 'الجوال' => $a['mobile'], 'المؤهل' => $a['qual'], 'التخصص' => $a['major'], 'السكن' => $a['place'], 'سنوات الخبرة' => (int) $a['exp_years'], 'الجهة المقابِلة' => $g['name'] ?? '', 'الوظيفة أو المجال' => '', 'تاريخ المقابلة' => '', 'المكان أو الوسيلة' => '']);
     echo '<h2>معايير التقييم: من 1 (ضعيف) إلى 5 (ممتاز)</h2><table class="wide"><tr><th>المعيار</th><th style="width:22mm">الدرجة</th><th style="width:78mm">ملاحظات</th></tr>';
     $crit = setting_list('criteria');
     foreach ($crit as $c) echo '<tr><td>' . h($c) . '</td><td>&nbsp;</td><td>&nbsp;</td></tr>';
     echo '<tr><th>المجموع من ' . count($crit) * 5 . '</th><td>&nbsp;</td><td>النسبة: ............ %</td></tr></table>';
     echo '<h2>التوصية</h2><p>☐ يُقبل &nbsp;&nbsp; ☐ احتياط &nbsp;&nbsp; ☐ يُعتذر عنه</p>';
     echo '<h2>ملاحظات المقيّم</h2><p style="min-height:30mm">&nbsp;</p>';
-    $sig(['المقيّم' => '', 'مسؤول التوظيف' => '']); $close($ref);
+    $sig(['المقيّم' => '', 'مسؤول التوظيف' => $g['rec_name'] ?? '']); $close($ref);
 } elseif ($doc === 'F05') {
     $ref = doc_ref($doc, 'nomination', $id); $open(DOC_KINDS[$doc], $ref);
     $iv = row('SELECT * FROM interviews WHERE nomination_id=? ORDER BY id DESC', [$id]); $det = json_decode((string) $n['detail'], true) ?: [];

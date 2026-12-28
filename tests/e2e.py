@@ -418,6 +418,13 @@ check('pool: applicant told who saw the contact', 'جمعية اطّلعت عل�
 oth = [x for x in re.findall(r'name="aid" value="(\d+)"><input type="hidden" name="pg"', r.text)]
 r = org.post('index.php?p=pool', {'act': 'reveal', 'aid': oth[0]}) if oth else None; check('pool: daily cap enforced', oth and 'بلغتم حد اليوم' in flash(r), oth)
 r = adm.get('index.php?p=applicant&id=' + A4); check('staff sees which org revealed contact', 'جمعيات اطّلعت على وسيلة التواصل معه' in r.text and 'جمعية الاختبار الأهلية' in r.text)
+check('org prints interview form only for revealed applicant', 'استمارة المقابلة الشخصية' in org.get('index.php?p=print&doc=F06&id=' + A4).text and 'جمعية الاختبار الأهلية' in org.get('index.php?p=print&doc=F06&id=' + A4).text and org.get('index.php?p=print&doc=F06&id=' + A2).status_code == 403)
+t = org.get('index.php?p=pool').text; check('pool: card shows test summary, top fields and print button', 'نتائج المقاييس' in t and 'أنسب المجالات' in t and 'اطبع استمارة المقابلة' in t and 'doc=F06&amp;id=' + A4 in t)
+t = org.get('index.php?p=pool&fit=برامج ومشاريع').text; f1 = re.findall(r'توافقه مع «برامج ومشاريع»</dt><dd>(\d+) من 100', t) or re.findall(r'توافقه مع «برامج ومشاريع».{0,40}?(\d+) من 100', t, re.S)
+check('pool: choosing a field ranks by fit, highest first', len(f1) >= 2 and [int(x) for x in f1] == sorted([int(x) for x in f1], reverse=True), f1)
+t = org.get('index.php?p=pool&fit=برامج ومشاريع&fit1=101').text; check('pool: minimum-fit filter', 'لا متقدمين مطابقين' in t)
+t = org.get('index.php?p=pool&only=shown').text; check('pool: "those I revealed" filter', 'نورة سعد محمد القحطاني' in t and t.count('<div class="card" id="a') == 1, t.count('<div class="card" id="a'))
+t = org.get('index.php?p=pool&age1=40').text; check('pool: age filter', 'لا متقدمين مطابقين' in t)
 check('reveal is audited', 'pool_reveal' in adm.get('index.php?p=audit&a=pool_reveal').text)
 adm.post('index.php?p=settings', SET); check('pool: disabled again', org.get('index.php?p=pool').status_code == 404)
 # سجل النسخ: معرّف وبصمة لكل تصدير، وروابط تنتهي، وأداة التحقق
