@@ -48,10 +48,11 @@ const POOL_SORTS = ['new' => 'الأحدث تسجيلًا', 'fit' => 'الأعل
 $num = fn(string $k): ?int => get($k, 4) === '' ? null : max(0, (int) ar_digits(get($k, 4)));
 $fp = get('pl', 80); $fq = get('qual', 30); $fg = get('gender', 10); $ff = get('pref', 80); $fm = get('major', 60); $fs = get('skill', 60);
 $fit = in_array(get('fit', 80), $fields, true) ? get('fit', 80) : ''; $fit1 = $num('fit1'); $age1 = $num('age1'); $age2 = $num('age2'); $exp1 = $num('exp1'); $gpa1 = $num('gpa1');
+$no = (int) preg_replace('/\D+/', '', ar_digits(get('no', 12)));
 $only = in_array(get('only'), ['shown', 'mine', 'new'], true) ? get('only') : ''; $sort = isset(POOL_SORTS[get('sort')]) ? get('sort') : ($fit !== '' ? 'fit' : 'new');
-$list = array_values(array_filter($E, function ($d) use ($fp, $fq, $fg, $ff, $fm, $fs, $fit, $fit1, $age1, $age2, $exp1, $gpa1, $only, $shown, $mine) {
+$list = array_values(array_filter($E, function ($d) use ($fp, $fq, $fg, $ff, $fm, $fs, $fit, $fit1, $age1, $age2, $exp1, $gpa1, $only, $shown, $mine, $no) {
     $a = $d['a']; $id = (int) $a['id'];
-    return ($fp === '' || $a['place'] === $fp) && ($fq === '' || $a['qual'] === $fq) && ($fg === '' || $a['gender'] === $fg)
+    return ($no === 0 || $id === $no) && ($fp === '' || $a['place'] === $fp) && ($fq === '' || $a['qual'] === $fq) && ($fg === '' || $a['gender'] === $fg)
         && ($ff === '' || mb_strpos((string) $a['prefs'], $ff) !== false) && ($fm === '' || mb_stripos((string) $a['major'], $fm) !== false) && ($fs === '' || mb_stripos((string) $a['skills'], $fs) !== false)
         && ($age1 === null || $d['age'] >= $age1) && ($age2 === null || $d['age'] <= $age2) && ($exp1 === null || (int) $a['exp_years'] >= $exp1) && ($gpa1 === null || ($d['gpa'] !== null && $d['gpa'] >= $gpa1))
         && ($fit === '' || $fit1 === null || ($d['fits'][$fit] ?? -1) >= $fit1)
@@ -61,7 +62,7 @@ usort($list, fn($x, $y) => (match ($sort) {
     'fit' => ($y['fits'][$fit] ?? -1) <=> ($x['fits'][$fit] ?? -1), 'gpa' => ($y['gpa'] ?? -1) <=> ($x['gpa'] ?? -1), 'qual' => $y['qi'] <=> $x['qi'] ?: ($y['gpa'] ?? -1) <=> ($x['gpa'] ?? -1),
     'exp' => $y['a']['exp_years'] <=> $x['a']['exp_years'], 'age' => $x['age'] <=> $y['age'], default => 0,
 }) ?: $y['a']['id'] <=> $x['a']['id']);
-$keep = array_filter(['pl' => $fp, 'qual' => $fq, 'gender' => $fg, 'pref' => $ff, 'major' => $fm, 'skill' => $fs, 'fit' => $fit, 'fit1' => $fit1 === null ? '' : (string) $fit1, 'age1' => $age1 === null ? '' : (string) $age1, 'age2' => $age2 === null ? '' : (string) $age2, 'exp1' => $exp1 === null ? '' : (string) $exp1, 'gpa1' => $gpa1 === null ? '' : (string) $gpa1, 'only' => $only, 'sort' => $sort === 'new' ? '' : $sort], 'strlen');
+$keep = array_filter(['pl' => $fp, 'qual' => $fq, 'gender' => $fg, 'pref' => $ff, 'major' => $fm, 'skill' => $fs, 'fit' => $fit, 'fit1' => $fit1 === null ? '' : (string) $fit1, 'age1' => $age1 === null ? '' : (string) $age1, 'age2' => $age2 === null ? '' : (string) $age2, 'exp1' => $exp1 === null ? '' : (string) $exp1, 'gpa1' => $gpa1 === null ? '' : (string) $gpa1, 'no' => $no ? (string) $no : '', 'only' => $only, 'sort' => $sort === 'new' ? '' : $sort], 'strlen');
 $per = 30; $pg = max(1, (int) get('pg')); $total = count($list); $page = array_slice($list, ($pg - 1) * $per, $per);
 audit('pool_view', 'org', (int) $u['org_id'], count($page) . ' من ' . $total . ($keep ? ' · ' . implode('، ', $keep) : ''));
 
@@ -70,7 +71,8 @@ echo '<p class="hint">بيانات مهنية لغرض التوظيف في ال�
 $opt = fn(string $k, string $lab, array $vals, string $cur, array $labels = []) => '<label class="fld"><span>' . h($lab) . '</span><select name="' . $k . '"><option value="">الكل</option>' . implode('', array_map(fn($v) => '<option value="' . h($v) . '"' . ($cur === $v ? ' selected' : '') . '>' . h($labels[$v] ?? $v) . '</option>', $vals)) . '</select></label>';
 $uniq = fn(string $c) => array_values(array_unique(array_filter(array_column($all, $c), 'strlen')));
 $nin = fn(string $k, string $lab, ?int $v) => f_input($k, $lab, $v === null ? '' : (string) $v, ['inputmode' => 'numeric', 'id' => 'pf_' . $k]);
-$nf = count(array_diff_key($keep, ['sort' => 1]));
+$nf = count(array_diff_key($keep, ['sort' => 1, 'no' => 1]));
+echo '<form method="get" class="filters"><input type="hidden" name="p" value="pool"><input type="search" name="no" inputmode="numeric" value="' . ($no ? $no : '') . '" placeholder="رقم المتقدم، مثل 145" aria-label="رقم المتقدم"><button class="btn sm">ابحث بالرقم</button></form>';
 echo '<form method="get" class="xp-form"><input type="hidden" name="p" value="pool"><details class="card"' . ($nf ? ' open' : '') . '><summary><b>التصفية والترتيب</b> <span class="hint">' . ($nf ? $nf . ' شروط مطبّقة' : 'اضغط لتحديد شروطك') . '</span></summary>';
 echo '<h3>المجال الذي تبحثون له</h3><div class="grid">' . $opt('fit', 'المجال الوظيفي', $fields, $fit) . $nin('fit1', 'أدنى توافق (0 إلى 100)', $fit1) . '</div><p class="hint">اختيار المجال يرتّب المتقدمين بحسب توافق مقاييسهم المهنية معه، الأعلى أولًا.</p>';
 echo '<h3>المؤهل والخبرة</h3><div class="grid">' . $opt('qual', 'المؤهل', $uniq('qual'), $fq) . f_input('major', 'التخصص يحوي', $fm, ['id' => 'pf_major']) . $nin('gpa1', 'المعدل % من', $gpa1) . $nin('exp1', 'سنوات الخبرة من', $exp1) . f_input('skill', 'مهارة بعينها', $fs, ['id' => 'pf_skill']) . $opt('pref', 'من رغباته', $fields, $ff) . '</div>';
@@ -81,7 +83,7 @@ if (!$page) echo '<div class="empty"><h2>لا متقدمين مطابقين</h2>
 foreach ($page as $d) {
     $a = $d['a']; $aid = (int) $a['id']; $pre = $a['status'] === 'pending'; $done = $d['done']; $fits = $d['fits']; $open = $canReveal && isset($shown[$aid]);
     $chips = fn(string $txt, string $cls = '') => implode('', array_map(fn($x) => '<li' . ($cls ? ' class="' . $cls . '"' : '') . '>' . h($x) . '</li>', array_filter(array_map('trim', preg_split('/[،,\n؛;]+/u', $txt) ?: []), 'strlen')));
-    echo '<article class="card pc" id="a' . $aid . '"><header class="pc-h"><div><h2>' . h($open ? $a['name'] : pool_label($a)) . '</h2><p class="pc-sub">' . h(implode(' · ', array_filter([$a['gender'], $d['age'] ? $d['age'] . ' سنة' : '', $a['place']], 'strlen'))) . '</p></div><div class="pc-b">' . badge($pre ? 'قبل الفرز' : 'مستوفٍ', $pre ? 'warn' : 'ok') . (isset($mine[$aid]) ? badge('أبديتم اهتمامكم', 'ok') : '') . '</div></header>';
+    echo '<article class="card pc" id="a' . $aid . '"><header class="pc-h"><div><h2>' . h($open ? $a['name'] : pool_label($a)) . '</h2><p class="pc-sub">' . h(implode(' · ', array_filter([$open || setting('pool_name') === 'full' ? 'م-' . $aid : '', $a['gender'], $d['age'] ? $d['age'] . ' سنة' : '', $a['place']], 'strlen'))) . '</p></div><div class="pc-b">' . badge($pre ? 'قبل الفرز' : 'مستوفٍ', $pre ? 'warn' : 'ok') . (isset($mine[$aid]) ? badge('أبديتم اهتمامكم', 'ok') : '') . '</div></header>';
     if ($fit !== '' && isset($fits[$fit])) echo '<div class="pc-fit"><span>توافقه مع «' . h($fit) . '»</span><b>' . $fits[$fit] . ' من 100</b><i><u style="width:' . $fits[$fit] . '%"></u></i></div>';
     echo '<div class="pc-facts"><div><span>المؤهل</span><b>' . h(trim($a['qual'] . ' ' . $a['major'])) . '</b></div><div><span>المعدل</span><b>' . ($d['gpa'] !== null ? $d['gpa'] . '%' : 'غير مذكور') . '</b></div><div><span>الخبرة</span><b>' . ((int) $a['exp_years'] ? (int) $a['exp_years'] . ' سنة' : 'بلا خبرة') . '</b></div></div>';
     if ((int) $a['exp_years'] && trim((string) $a['exp_text']) !== '') echo '<p class="pc-note">' . h($a['exp_text']) . '</p>';

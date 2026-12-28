@@ -431,6 +431,8 @@ r = org.get('index.php?p=file&id=' + fls[0]); check('org opens attachment of rev
 r = org.get('index.php?p=report&id=' + A4); pc3 = re.findall(CODE.encode(), r.content.replace(b'\x00', b'')); check('org gets stamped PDF report of revealed applicant', r.content[:5] == b'%PDF-' and len(pc3) > 0)
 ofid = re.search(r'p=file&(?:amp;)?id=(\d+)', adm.get('index.php?p=applicant&id=' + A2).text).group(1)
 check('org cannot open files or report of applicants it did not reveal', org.get('index.php?p=file&id=' + ofid).status_code == 403 and org.get('index.php?p=report&id=' + A2).status_code == 403)
+t = org.get('index.php?p=pool&no=' + A4).text; check('pool: search by applicant number', t.count('<article class="card pc" id="a') == 1 and 'م-' + A4 in t and 'ابحث بالرقم' in t, t.count('<article'))
+check('pool: unknown number -> empty', 'لا متقدمين مطابقين' in org.get('index.php?p=pool&no=99999').text)
 check('reveal is audited', 'pool_reveal' in adm.get('index.php?p=audit&a=pool_reveal').text)
 r = adm.post('index.php?p=settings', {**SET, 'pool_on': '1', 'pool_tests': '1'}); check('settings explain the pool count by reason', 'لماذا هذا العدد؟' in r.text and 'يظهرون للجمعيات الآن' in r.text and 'المطابقون لحصر السكن والمؤهل والجنس' in r.text and ('لم يتمّوا المقاييس الثلاثة' in r.text or 'خيار «قبل الفرز» مطفأ' in r.text), re.findall(r'<dt>([^<]+)</dt><dd>(\d+)', r.text)[-8:])
 adm.post('index.php?p=settings', SET); check('pool: disabled again', org.get('index.php?p=pool').status_code == 404)
