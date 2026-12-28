@@ -242,3 +242,18 @@ function pool_explain(): array {
     arsort($why);
     return [$o, $why];
 }
+
+/**
+ * مهام تُنفَّذ مرة واحدة بعد الترقية، بطلب مدير المنصة.
+ * 1.4.1: متقدمو عيون الجواء الذين أتمّوا المقاييس الثلاثة وحالتهم «بانتظار الفرز» يُسجَّلون «مستوفٍ» دفعة واحدة.
+ * تُسجَّل دفعةَ فرز عادية: يُبلَّغ بها المتقدمون، وتظهر في سجل التدقيق، ويُتاح التراجع عنها في مهلته.
+ */
+function upgrade_tasks(): void {
+    if (setting('task_uyun_eligible') !== '') return;
+    set_setting('task_uyun_eligible', 'started ' . now());
+    $admin = row("SELECT * FROM users WHERE urole='admin' AND active=1 ORDER BY id"); if (!$admin) return;
+    $ids = array_column(rows("SELECT a.id FROM applicants a WHERE a.status='pending' AND a.place='عيون الجواء' AND (SELECT COUNT(*) FROM assess_results r WHERE r.applicant_id=a.id AND r.adopted=1)>=" . count(TOOLS)), 'id');
+    if (!$ids) { set_setting('task_uyun_eligible', 'done 0 ' . now()); return; }
+    [$batch, $done] = screen_bulk($ids, 'eligible', '', $admin);
+    set_setting('task_uyun_eligible', 'done ' . $done . ' batch ' . $batch . ' ' . now());
+}

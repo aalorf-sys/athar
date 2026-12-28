@@ -16,7 +16,7 @@ $file = ROOT . '/app/pages/' . $p . '.php';
 ob_start();
 try {
     if (!is_file($file)) fail('الصفحة غير موجودة.', 404);
-    if (setting('schema_v') !== ATHAR_VERSION) { migrate(db(), is_mysql()); set_setting('schema_v', ATHAR_VERSION); }  // ترقية القاعدة آليًا بعد التحديث
+    if (setting('schema_v') !== ATHAR_VERSION) { migrate(db(), is_mysql()); set_setting('schema_v', ATHAR_VERSION); upgrade_tasks(); }  // ترقية القاعدة آليًا بعد التحديث
     housekeeping();
     link_guard();
     if (is_staff()) mail_drain(3);
