@@ -18,6 +18,8 @@ try {
     if (!is_file($file)) fail('الصفحة غير موجودة.', 404);
     if (setting('schema_v') !== ATHAR_VERSION) { migrate(db(), is_mysql()); set_setting('schema_v', ATHAR_VERSION); }  // ترقية القاعدة آليًا بعد التحديث
     housekeeping();
+    link_guard();
+    if (is_staff()) mail_drain(3);
     require $file;
 } catch (Throwable $e) {
     while (ob_get_level() > 1) ob_end_clean();

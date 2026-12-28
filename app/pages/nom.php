@@ -62,6 +62,7 @@ $detail = json_decode((string) $n['detail'], true) ?: [];
 $iv = row('SELECT * FROM interviews WHERE nomination_id=? ORDER BY id DESC', [$n['id']]);
 if ($isOrg) audit('card_view', 'nomination', (int) $n['id'], $masked ? 'masked' : 'open');
 page_head($masked ? 'بطاقة مرشح رقم ' . (int) $n['id'] : $a['name']);
+if ($isOrg) { echo watermark(); audit('nom_view', 'nomination', (int) $n['id']); }
 echo '<div class="card"><div class="rowflex"><h2 style="margin:0">' . h($o['title']) . '</h2><span class="right">' . badge(NOM_STATUS[$st][0], NOM_STATUS[$st][1]) . '</span></div><p class="m muted">' . h($g['name']) . ' · ' . h($o['field']) . ' · ' . h($o['place']) . '</p>';
 echo kv(['الاسم' => $masked ? ['<span class="masked">يظهر بعد القبول المبدئي</span>'] : $a['name'], 'الجوال' => $masked ? ['<span class="masked">محجوب</span>'] : $a['mobile'], 'البريد' => $masked ? '' : $a['email'], 'المؤهل' => $a['qual'], 'التخصص' => $a['major'], 'مكان السكن' => $a['place'], 'سنوات الخبرة' => (string) (int) $a['exp_years'], 'المهارات' => $a['skills'], 'الجنس' => $a['gender'], 'سبب الاعتذار' => $n['decline_reason']]);
 echo '</div>';

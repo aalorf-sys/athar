@@ -14,11 +14,18 @@ if (!$ok && $f['owner'] === 'japp') $ok = $u['urole'] === 'org' && (int) val('SE
 if (!$ok) fail('لا تملك صلاحية فتح هذا الملف.', 403);
 $path = data_dir() . '/uploads/' . $f['disk_name'];
 if (!is_file($path)) fail('الملف غير متاح على الخادم.', 404);
-if (in_array($f['owner'], ['applicant', 'japp'], true) && !($u['urole'] === 'applicant')) audit('file_open', 'file', (int) $f['id']);
+$bin = null;
+if (in_array($f['owner'], ['applicant', 'japp'], true) && !($u['urole'] === 'applicant')) {
+    // نسخة لغير صاحبها: تُقيَّد بمعرّف وبصمة، وتُختم إن كانت صورة
+    $code = issue_code(); $bin = stamp_image($path, (string) $f['mime'], $code . '  ' . date('Y/m/d H:i') . '  U' . (int) $u['id']);
+    $stamped = $bin !== null; if ($bin === null) $bin = (string) file_get_contents($path);
+    issue_record($code, 'file', 'file', (int) $f['id'], (string) $f['orig_name'], $bin, ($stamped ? 'مختومة' : 'بلا ختم') . ' · ' . $f['owner'] . ' #' . $f['owner_id']);
+    audit('file_open', 'file', (int) $f['id'], $code);
+}
 while (ob_get_level()) ob_end_clean();
 header('Content-Type: ' . $f['mime']);
-header('Content-Length: ' . filesize($path));
+header('Content-Length: ' . ($bin !== null ? strlen($bin) : filesize($path)));
 header('Content-Disposition: inline; filename="' . rawurlencode($f['orig_name']) . '"');
 header('X-Content-Type-Options: nosniff');
-readfile($path);
+if ($bin !== null) echo $bin; else readfile($path);
 exit;

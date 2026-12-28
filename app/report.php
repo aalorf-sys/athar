@@ -46,7 +46,7 @@ function report_link(string $field, array $an): string {
     return $hit ? implode('، و', $hit) : 'قريب من مجموع نتائجك';
 }
 
-function report_pdf(array $a): string {
+function report_pdf(array $a, string $code = ''): string {
     $res = adopted_results((int) $a['id']);
     $g = guidance($res); $an = $g['an'];
     $ref = doc_ref('R05', 'applicant', (int) $a['id']);
@@ -199,5 +199,12 @@ function report_pdf(array $a): string {
     $t($sx, 278.3, 70, 'التوقيع', 8.2, false, $MUT, 'C');
     $pdf->SetDrawColor($MUT[0], $MUT[1], $MUT[2]); $pdf->SetLineWidth(0.25); $pdf->Line($M + 8, 287.5, $M + 62, 287.5);
     $t($M, 290.3, 186, setting('owner_name') . ' · ' . setting('program_name') . ' · الرقم ' . $ref . ' · ' . fmt_date(now()), 7.2, false, $MUT, 'C');
+    if ($code !== '') {  // نسخة لغير صاحبها: ختم ظاهر متكرر ومعرّف في خصائص الملف
+        $pdf->SetKeywords($code); $pdf->SetSubject($code);
+        $stamp = $code . '  ' . date('Y/m/d H:i') . '  U' . (int) (me()['id'] ?? 0);
+        $pdf->setRTL(false); $pdf->SetFont('helvetica', '', 9); $pdf->SetTextColor(60, 60, 60); $pdf->setAlpha(0.13);
+        for ($y = 30; $y < 290; $y += 42) for ($x = 8; $x < 200; $x += 98) { $pdf->StartTransform(); $pdf->Rotate(24, $x, $y); $pdf->Text($x, $y, $stamp); $pdf->StopTransform(); }
+        $pdf->setAlpha(1); $pdf->setRTL(true);
+    }
     return $pdf->Output('', 'S');
 }

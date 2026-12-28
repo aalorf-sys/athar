@@ -86,8 +86,8 @@ function xp_dataset(array $f): array {
 /** نتيجة المقياس نصًّا: الرمز ثم نسب أبعاده مرتبة. */
 function xp_detail(string $tool, array $pct): string { arsort($pct); $o = []; foreach ($pct as $d => $v) $o[] = TOOLS[$tool]['dims'][$d] . ' ' . $v . '%'; return implode('، ', $o); }
 
-function xp_sheets(array $data, array $f, array $u): array {
-    $g = array_flip($f['g']); $base = base_url(); $yn = fn($v) => (int) $v === 1 ? 'نعم' : 'لا'; $link = fn(string $page, array $q, string $text) => ['link' => $base . url($page, $q), 'text' => $text];
+function xp_sheets(array $data, array $f, array $u, string $code = ''): array {
+    $g = array_flip($f['g']); $base = base_url(); $yn = fn($v) => (int) $v === 1 ? 'نعم' : 'لا'; $link = fn(string $page, array $q, string $text) => ['link' => $base . url($page, $q + ($code !== '' ? ['xl' => $code] : [])), 'text' => $text];
     $maxk = []; foreach (XP_FILEKINDS as $k => $_) $maxk[$k] = 1;
     foreach ($data as $d) foreach ($d['files'] as $k => $ids) $maxk[$k] = max($maxk[$k], min(4, count($ids)));
     $head = ['الرقم', 'الاسم', 'الحالة', 'المرحلة']; $wd = [8, 34, 20, 22];
@@ -124,12 +124,12 @@ function xp_sheets(array $data, array $f, array $u): array {
         $sheets[] = ['name' => 'استمارة المقابلة', 'head' => $h2, 'rows' => $r2, 'widths' => $w2, 'freeze' => 2, 'fill' => array_merge([4], range($c0, $cl), [$cl + 3, $cl + 4, $cl + 5]), 'valid' => [$c0, $cl]];
     }
     $desc = xp_describe($f);
-    $info = [['تاريخ التصدير', date('Y-m-d H:i')], ['المصدِّر', $u['name']], ['عدد المتقدمين', count($data)], ['الترتيب', XP_SORTS[$f['sort']]], ['التصفية', $desc ?: 'بلا تصفية: كل من أرسل طلبه']];
-    $info[] = ['الروابط', 'تفتح لمن سجّل دخوله في المنصة بحساب من فريق البرنامج. لا تعمل للمتقدمين ولا للجمعيات.'];
+    $info = [['معرّف النسخة', $code], ['تاريخ التصدير', date('Y-m-d H:i')], ['المصدِّر', $u['name']], ['عدد المتقدمين', count($data)], ['الترتيب', XP_SORTS[$f['sort']]], ['التصفية', $desc ?: 'بلا تصفية: كل من أرسل طلبه']];
+    $info[] = ['الروابط', 'تفتح لمن سجّل دخوله في المنصة بحساب من فريق البرنامج، ولمدة ' . max(1, (int) setting('link_days')) . ' يومًا من تاريخ التصدير. لا تعمل للمتقدمين ولا للجمعيات.'];
     $info[] = ['نتائج المقاييس', role() === 'admin' && setting('admin_results') === '1' ? 'ظاهرة لكل من أدّى مقياسًا، لأن المصدِّر مدير المنصة.' : 'محجوبة عمّن لم يصدر قرار فرزه، حتى لا تؤثر في الفرز. يراها مدير المنصة.'];
     $info[] = ['أنسب المجالات', 'محسوبة من جدول ربط المجالات بالأنماط في المنصة. استرشادية، ولا تُستخدم وحدها لاستبعاد أحد.'];
     if (isset($g['iv'])) $info[] = ['استمارة المقابلة', 'الخانات الصفراء تُعبَّأ: درجة كل معيار من 1 إلى 5، ويُحسب المجموع والنسبة آليًّا.'];
-    $info[] = ['سرية الملف', 'يحوي بيانات شخصية. يُحفظ ويُتداول داخل فريق البرنامج فقط.'];
+    $info[] = ['سرية الملف', 'يحوي بيانات شخصية. يُحفظ ويُتداول داخل فريق البرنامج فقط. هذه النسخة مسجَّلة باسم مصدِّرها ومعرّفها وبصمتها، ويمكن ردّ أي نسخة متداولة إلى مصدرها.'];
     $sheets[] = ['name' => 'معلومات التصدير', 'head' => ['البند', 'القيمة'], 'rows' => $info, 'widths' => [22, 110], 'nofilter' => true];
     return $sheets;
 }

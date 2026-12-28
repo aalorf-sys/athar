@@ -334,11 +334,11 @@ check('xlsx: a column per test + top fields', all(k in s1 for k in ('هولان�
 check('xlsx: report + interview-form + file links', 'p=report&amp;id=' in s1 and 'p=print&amp;doc=F06&amp;id=' in s1 and 'p=applicant&amp;id=' in s1)
 check('xlsx: RTL sheet, frozen header, autofilter', 'rightToLeft="1"' in s1 and 'state="frozen"' in s1 and '<autoFilter' in s1)
 check('xlsx: interview sheet has criteria, formulas, validation', '>أ<' in s2 and '>ب<' in s2 and 'SUM(F2:G2)' in s2 and '<dataValidation ' in s2, re.findall(r'<f>[^<]+</f>', s2)[:2])
-check('xlsx: unscreened results hidden when admin view is off', 'محجوبة حتى الفرز' in s1 and 'p=report&amp;id=' + A5 + '"' not in s1)
+check('xlsx: unscreened results hidden when admin view is off', 'محجوبة حتى الفرز' in s1 and 'p=report&amp;id=' + A5 + '&amp;xl=' not in s1)
 check('xlsx: text starting with = stays text', '<f>=' not in s1)
 adm.post('index.php?p=settings', {**SET, 'admin_results': '1'}, tokfrom='index.php?p=settings')
 r, z, X = xl(); s1 = X['xl/worksheets/sheet1.xml']
-check('xlsx: admin sees unscreened results when enabled', 'محجوبة حتى الفرز' not in s1 and 'p=report&amp;id=' + A5 + '&quot;' in s1 or 'p=report&amp;id=' + A5 + '"' in s1, re.findall(r'p=report&amp;id=\d+.{0,8}', s1)[:6])
+check('xlsx: admin sees unscreened results when enabled', 'محجوبة حتى الفرز' not in s1 and 'p=report&amp;id=' + A5 + '&amp;xl=' in s1, re.findall(r'p=report&amp;id=\d+.{0,8}', s1)[:6])
 check('admin report PDF before screening when enabled', adm.get('index.php?p=report&id=' + A5).content[:5] == b'%PDF-')
 r = adm.get('index.php?p=applicant&id=' + A5); check('applicant screening page still hides results', 'تظهر نتائجه' in r.text)
 r, z, X = xl('&g[]=person&gender=أنثى'); s1 = X['xl/worksheets/sheet1.xml']
@@ -360,6 +360,109 @@ r = U().get('index.php'); check('window current: home shows closing date', 'يُ
 r = adm.post('index.php?p=settings', {**SET, 'intake': 'window'}); check('window without dates falls back to open', 'يحتاج تاريخ بداية أو نهاية' in flash(r) and 'الحالة الآن: <b>مفتوح</b>' in r.text, flash(r))
 adm.post('index.php?p=settings', SET)
 a6, r = register('سلمان فهد ناصر الدوسري', '0522222226', 'salman@example.org'); check('reopened: registration works', 'p=me' in r.url, r.url)
+# 15) الفرز الجماعي، وعرض المستوفين على الجمعيات، وسجل النسخ والتحقق، وسلامة سجل التدقيق
+import hashlib
+import sqlite3, glob
+DBF = glob.glob('/tmp/athar_run/athar_data_*/*.sqlite')[0] if B.startswith('http://127.0.0.1') else None
+def relax():
+    if DBF: cx = sqlite3.connect(DBF, timeout=10); cx.execute("DELETE FROM attempts WHERE ident='reg'"); cx.commit(); cx.close()
+relax()
+CODE = r'ATH-[0-9A-HJKMNP-TV-Z]{5}-[0-9A-HJKMNP-TV-Z]{5}'
+b1, r = register('هند ماجد سعود الشمري', '0522222231', 'hind@example.org', gender='أنثى', place='بريدة')
+b2, r = register('فيصل تركي عمر السبيعي', '0522222232', 'faisal@example.org')
+b3, r = register('لمى ناصر علي الرشيدي', '0522222233', 'lama@example.org', gender='أنثى')
+aid = lambda em: re.search(r'p=applicant&id=(\d+)', adm.get('index.php?p=applicants&q=' + em).text).group(1)
+B1, B2, B3 = aid('hind@example.org'), aid('faisal@example.org'), aid('lama@example.org')
+r = adm.get('index.php?p=xport&st[]=pending'); check('bulk: checkboxes + bulk card for pending', 'name="ids[]" value="' + B1 + '"' in r.text and 'فرز جماعي' in r.text)
+P = 'index.php?p=xport&st[]=pending'
+r = adm.post(P, {'act': 'bulk_preview', 'scope': 'sel', 'ids[]': [B1, B2], 'to': 'ineligible', 'note': ''}); check('bulk: reason required for ineligible', 'اكتب السبب' in flash(r), flash(r))
+r = adm.post(P, {'act': 'bulk_preview', 'scope': 'sel', 'to': 'eligible', 'note': ''}); check('bulk: nothing selected', 'لم تحدد أحدًا' in flash(r), flash(r))
+r = adm.post(P, {'act': 'bulk_preview', 'scope': 'sel', 'ids[]': [B1, B2], 'to': 'eligible', 'note': ''})
+idl = re.search(r'name="idlist" value="([\d,]+)"', r.text); check('bulk: preview lists exactly the selected, nothing applied yet', idl and sorted(idl.group(1).split(',')) == sorted([B1, B2]) and 'هند ماجد' in r.text and 'لمى ناصر' not in r.text and 'بانتظار الفرز' in b1.get('index.php?p=me').text, idl and idl.group(1))
+r = adm.post(P, {'act': 'bulk_do', 'to': 'eligible', 'note': '', 'idlist': idl.group(1)}); check('bulk: executed for 2', 'لعدد 2 متقدمًا' in flash(r) and 'تراجع' in r.text, flash(r))
+check('bulk: applicants moved + notified', 'بانتظار الفرز' not in b1.get('index.php?p=me').text and 'نتيجة فرز طلبك' in b1.get('index.php?p=notif').text and 'بانتظار الفرز' in b3.get('index.php?p=me').text)
+BID = re.search(r'name="b" value="(\d+)"', r.text).group(1)
+r = adm.post(P, {'act': 'bulk_undo', 'b': BID}); check('bulk: undo restores both', 'أُعيد 2' in flash(r), flash(r))
+check('bulk: back to pending with correction notice', 'بانتظار الفرز' in b1.get('index.php?p=me').text and 'تصحيح: طلبك ما زال قيد الفرز' in b1.get('index.php?p=notif').text)
+r = adm.post(P, {'act': 'bulk_undo', 'b': BID}); check('bulk: undo only once', 'تُراجِع عنها من قبل' in flash(r), flash(r))
+r = adm.post(P + '&gender=أنثى', {'act': 'bulk_preview', 'scope': 'all', 'to': 'incomplete', 'note': 'ارفع صورة الهوية'}); idl = re.search(r'name="idlist" value="([\d,]+)"', r.text)
+check('bulk: "all matching" respects filter (females pending only)', idl and B1 in idl.group(1).split(',') and B3 in idl.group(1).split(',') and B2 not in idl.group(1).split(','), idl and idl.group(1))
+r = adm.post(P, {'act': 'bulk_do', 'to': 'incomplete', 'note': 'ارفع صورة الهوية', 'idlist': idl.group(1) + ',' + A4}); check('bulk: already-screened id skipped', 'تُخطّي 1' in flash(r), flash(r))
+check('bulk: shared reason reaches applicant', 'ارفع صورة الهوية' in b3.get('index.php?p=me').text)
+check('bulk: viewer cannot post', vw.get('index.php?p=xport').status_code == 403)
+check('single screening still works', 'سُجّلت نتيجة الفرز' in flash(adm.post('index.php?p=applicant&id=' + B2, {'act': 'screen', 'to': 'eligible', 'note': ''})))
+# عرض المستوفين على الجمعيات
+check('pool: off by default', org.get('index.php?p=pool').status_code == 404 and 'p=pool' not in org.get('index.php?p=org').text)
+adm.post('index.php?p=settings', {**SET, 'pool_on': '1', 'pool_name': 'code'})
+r = org.get('index.php?p=org'); check('pool: link on org home', 'p=pool' in r.text)
+r = org.get('index.php?p=pool'); t = r.text
+check('pool: shows screened applicants, masked', r.status_code == 200 and 'متقدم رقم م-' + B2 in t and 'السبيعي' not in t and '0522222232' not in t and 'faisal@example.org' not in t and 'p=file' not in t, r.status_code)
+check('pool: unscreened and incomplete hidden', 'م-' + B1 + ' ' not in t and 'م-' + A5 + ' ' not in t and 'هند' not in t)
+check('pool: visible watermark with viewer identity', 'class="wm"' in t)
+check('pool: staff/applicant/viewer cannot open', adm.get('index.php?p=pool').status_code == 403 and a1.get('index.php?p=pool').status_code == 403 and vw.get('index.php?p=pool').status_code == 403)
+r = org.post('index.php?p=pool', {'act': 'interest', 'aid': B2, 'opp': '0', 'note': 'مناسب لقسم البرامج'}); check('pool: interest recorded', 'سُجّل اهتمامكم' in flash(r) and 'أبديتم اهتمامكم' in r.text, flash(r))
+r = org.post('index.php?p=pool', {'act': 'interest', 'aid': B2, 'opp': '0', 'note': ''}); check('pool: no duplicate interest', 'سبق أن أبديتم' in flash(r), flash(r))
+r = org.post('index.php?p=pool', {'act': 'interest', 'aid': B1, 'opp': '0', 'note': ''}); check('pool: cannot target someone outside the pool', 'لم يعد ضمن القائمة' in flash(r), flash(r))
+r = adm.get('index.php?p=applicant&id=' + B2); check('staff sees org interest on applicant file', 'جمعيات أبدت اهتمامها به' in r.text and 'مناسب لقسم البرامج' in r.text)
+relax(); b8, r = register('جود سالم حمد العنزي', '0522222238', 'jood@example.org', gender='أنثى'); B8 = aid('jood@example.org')
+adm.post('index.php?p=settings', {**SET, 'pool_on': '1', 'pool_name': 'first', 'pool_pre': '1', 'pool_gender': 'أنثى'})
+t = org.get('index.php?p=pool').text; check('pool: rule = before screening + females + first name', 'جود · م-' + B8 in t and 'العنزي' not in t and 'قبل الفرز' in t and 'م-' + B2 not in t, re.findall(r'<h2>([^<]+)', t)[:6])
+adm.post('index.php?p=settings', {**SET, 'pool_on': '1', 'pool_tests': '1'}); t = org.get('index.php?p=pool').text; check('pool: tests-complete rule', 'م-' + B2 not in t and 'م-' + A4 in t, re.findall(r'<h2>([^<]+)', t)[:6])
+adm.post('index.php?p=settings', SET); check('pool: disabled again', org.get('index.php?p=pool').status_code == 404)
+# سجل النسخ: معرّف وبصمة لكل تصدير، وروابط تنتهي، وأداة التحقق
+r = adm.get('index.php?p=xport&x=1'); XB = r.content; z = zipfile.ZipFile(io.BytesIO(XB)); core = z.read('docProps/core.xml').decode(); s1 = z.read('xl/worksheets/sheet1.xml').decode()
+m = re.search(CODE, core); XC = m.group(0) if m else ''
+check('xlsx: unique id in properties, info sheet, links and filename', XC and XC in z.read('xl/worksheets/sheet3.xml').decode() and 'xl=' + XC in s1 and XC in requests.utils.unquote(r.headers['Content-Disposition']), XC)
+check('xlsx: hidden mark in header cell', '\u2060' in s1 and XC not in s1.split('</row>')[0].replace('xl=' + XC, ''))
+r2 = adm.get('index.php?p=xport&x=1'); check('each export gets its own id', re.search(CODE, zipfile.ZipFile(io.BytesIO(r2.content)).read('docProps/core.xml').decode()).group(0) != XC)
+r = adm.get('index.php?p=issues'); check('issues register lists export with user', XC in r.text and 'مدير المنصة' in r.text and 'ملف Excel' in r.text)
+check('issues register: admin only', vw.get('index.php?p=issues').status_code == 403 and org.get('index.php?p=issues').status_code == 403)
+r = adm.post('index.php?p=issues', {'act': 'verify', 'code': ''}, files={'f': ('leak.xlsx', XB, 'application/octet-stream')}); check('verify: exact file -> hash match + issuer', 'البصمة مطابقة حرفيًّا' in r.text and XC in r.text and hashlib.sha256(XB).hexdigest() in r.text)
+zi = zipfile.ZipFile(io.BytesIO(XB)); out = io.BytesIO(); zo = zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED)
+for n_ in zi.namelist():
+    if n_ != 'docProps/core.xml' and 'sheet3' not in n_: zo.writestr(n_, zi.read(n_).decode().replace('xl=' + XC, 'xl=0') if n_.endswith('sheet1.xml') else zi.read(n_))
+zo.close()
+r = adm.post('index.php?p=issues', {'act': 'verify', 'code': ''}, files={'f': ('edited.xlsx', out.getvalue(), 'application/octet-stream')}); check('verify: edited file with id stripped -> found by hidden mark', 'لا تطابق نسخة مسجَّلة' in r.text and XC in r.text, re.findall(CODE, r.text)[:2])
+r = adm.post('index.php?p=issues', {'act': 'verify', 'code': XC.lower()}); check('verify: by typed id', XC in r.text and 'صدرت هذه النسخة إلى' in r.text)
+r = adm.post('index.php?p=issues', {'act': 'verify', 'code': ''}, files={'f': ('x.txt', b'nothing here', 'text/plain')}); check('verify: unknown file -> no match', 'لا قيد مطابق' in r.text)
+lk = re.search(r'index\.php\?p=report&amp;id=\d+&amp;xl=' + XC, s1).group(0).replace('&amp;', '&')
+check('export link opens while valid', adm.get(lk).content[:5] == b'%PDF-')
+check('export link with unknown id refused', adm.get(lk.replace(XC, 'ATH-00000-00000')).status_code == 403)
+r = adm.get('index.php?p=issues&c=' + XC); check('issue page logs link opens', 'فتح روابط هذه النسخة' in r.text)
+r = adm.get('index.php?p=report&id=' + A4); pc = re.findall(CODE.encode(), r.content.replace(b'\x00', b'')); check('staff PDF report carries a registered id', r.content[:5] == b'%PDF-' and pc and pc[0].decode() in adm.get('index.php?p=issues&k=pdf').text, pc[:1])
+r = adm.post('index.php?p=issues', {'act': 'verify', 'code': ''}, files={'f': ('r.pdf', r.content, 'application/pdf')}); check('verify: PDF report by hash', 'البصمة مطابقة حرفيًّا' in r.text)
+check("applicant's own report is not stamped", not re.findall(CODE.encode(), a4.get('index.php?p=report').content.replace(b'\x00', b'')))
+r = adm.get('index.php?p=print&doc=F06&id=' + A4); pk2 = re.search(CODE, r.text); check('print page: visible repeated stamp with id, registered', 'class="wm"' in r.text and pk2 and pk2.group(0) in adm.get('index.php?p=issues&k=print').text)
+r = adm.get('index.php?p=reports&x=applicants'); cc = re.search(CODE, r.text); check('csv export: id row + hidden mark + registered', cc and '\u2060' in r.text.split('\n')[0] and cc.group(0) in adm.get('index.php?p=issues&k=csv').text)
+fid = re.search(r'p=file&(?:amp;)?id=(\d+)', adm.get('index.php?p=applicant&id=' + A4).text).group(1)
+r1 = adm.get('index.php?p=file&id=' + fid); lc = re.search(r'p=issues&amp;c=(' + CODE + ')', adm.get('index.php?p=issues&k=file').text).group(1); check('attachment download registered with hash', hashlib.sha256(r1.content).hexdigest() in adm.get('index.php?p=issues&c=' + lc).text, (fid, lc, r1.status_code, len(r1.content)))
+# ختم الصور المرفوعة
+from PIL import Image
+buf = io.BytesIO(); Image.new('RGB', (900, 600), (240, 240, 240)).save(buf, 'JPEG'); JPG = buf.getvalue()
+relax(); c7 = U(); c7.post('index.php?p=apply&s=0', {'nationality': 'سعودي', 'birth': '2000-05-01', 'qual': 'بكالوريوس', 'gosi': '0', 'cr': '0', 'hadaf': '0', 'jadarat': '1'}, tokfrom='index.php?p=apply')
+c7.post('index.php?p=apply&s=1', {'name': 'بدر سعد علي المطيري', 'gender': 'ذكر', 'mobile': '0522222237', 'email': 'badr@example.org', 'pin': '123456', 'pin2': '123456', 'consent': '1', 'website': ''})
+c7.post('index.php?p=apply&s=2', {'place': 'بريدة', 'major': 'تسويق', 'school': 'جامعة القصيم', 'grad_year': '2023', 'gpa': '4.2', 'gpa_scale': '5'})
+c7.post('index.php?p=apply&s=3', {'exp_years': '1', 'exp_text': 'عمل', 'skills': 'تواصل', 'prefs[]': ['برامج ومشاريع']})
+r = c7.post('index.php?p=apply&s=4', {}, files={'cv': ('cv.jpg', JPG, 'image/jpeg'), 'cert': ('c.jpg', JPG, 'image/jpeg')})
+B7m = re.search(r'p=applicant&id=(\d+)', adm.get('index.php?p=applicants&q=badr@example.org').text)
+fl = re.findall(r'p=file&(?:amp;)?id=(\d+)', adm.get('index.php?p=applicant&id=' + B7m.group(1)).text) if B7m else []
+if fl:
+    own = c7.get('index.php?p=file&id=' + fl[0]).content; st1 = adm.get('index.php?p=file&id=' + fl[0]).content; st2 = adm.get('index.php?p=file&id=' + fl[0]).content
+    check('image attachment: owner gets original, staff gets a stamped copy unique per download', own == JPG and st1 != JPG and st1 != st2 and st1[:2] == b'\xff\xd8', (len(own), len(st1)))
+    r = adm.post('index.php?p=issues', {'act': 'verify', 'code': ''}, files={'f': ('leak.jpg', st1, 'image/jpeg')}); check('verify: stamped image copy traced to single download', 'البصمة مطابقة حرفيًّا' in r.text and len(re.findall(r'p=issues&amp;c=' + CODE, r.text.split('آخر النسخ الصادرة')[0])) == 1, len(re.findall(CODE, r.text.split('آخر النسخ الصادرة')[0])))
+else: check('image attachment uploaded for stamping test', False, (r.url, flash(r)))
+# سلامة سجل التدقيق
+r = adm.get('index.php?p=audit'); check('audit chain intact', 'سلامة السجل' in r.text and '>سليم<' in r.text and 'issue' in r.text)
+if DBF:
+    cx = sqlite3.connect(DBF); rid = cx.execute("SELECT id FROM audit WHERE action='screen' ORDER BY id DESC LIMIT 1").fetchone()[0]
+    old = cx.execute('SELECT detail FROM audit WHERE id=?', (rid,)).fetchone()[0]; cx.execute("UPDATE audit SET detail='ineligible' WHERE id=?", (rid,)); cx.commit()
+    r = adm.get('index.php?p=audit'); check('audit: edited row detected', 'فيه خلل' in r.text and str(rid) in r.text)
+    cx.execute('UPDATE audit SET detail=? WHERE id=?', (old, rid)); cx.commit()
+    vid = cx.execute("SELECT id FROM audit WHERE action='pool_view' ORDER BY id LIMIT 1").fetchone()[0]; rowv = cx.execute('SELECT * FROM audit WHERE id=?', (vid,)).fetchone(); cx.execute('DELETE FROM audit WHERE id=?', (vid,)); cx.commit()
+    r = adm.get('index.php?p=audit'); check('audit: deleted row detected', 'فيه خلل' in r.text)
+    cx.execute('INSERT INTO audit VALUES (' + ','.join('?' * len(rowv)) + ')', rowv); cx.commit(); cx.close()
+    r = adm.get('index.php?p=audit'); check('audit: intact again after restore', '>سليم<' in r.text)
+check('mail queue page', adm.get('index.php?p=mailq').status_code == 200 and vw.get('index.php?p=mailq').status_code == 403)
 # تسجيل الدخول والقفل
 x = U()
 for i in range(5): r = x.login('0522222221', 'wrong')

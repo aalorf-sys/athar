@@ -50,10 +50,13 @@ if (in_array($doc, ['F04', 'F05', 'L01', 'L03'], true)) {
     $g = row('SELECT * FROM orgs WHERE id=?', [$o['org_id']]);
     if (!$staff && !($u['urole'] === 'org' && (int) $u['org_id'] === (int) $o['org_id'])) fail('لا تملك صلاحية هذه الوثيقة.', 403);
 } elseif (!$staff && !($doc === 'R04' && $u['urole'] === 'viewer')) fail('التقارير لفريق البرنامج.', 403);
-audit('print', $doc, $id);
+$pcode = $u['urole'] === 'applicant' ? '' : issue_code();
+if ($pcode !== '') issue_record($pcode, 'print', $doc, $id, DOC_KINDS[$doc], null, $doc);
+audit('print', $doc, $id, $pcode);
 
 header('Content-Type: text/html; charset=UTF-8');
 echo '<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' . h(DOC_KINDS[$doc]) . '</title><link rel="stylesheet" href="assets/app.css?v=' . ATHAR_VERSION . '"></head><body class="doc"><div class="bar-top"><button class="btn gold sm" data-print>طباعة أو حفظ PDF</button><a class="btn sm ghost" style="color:#fff;box-shadow:inset 0 0 0 1.5px #fff" href="' . home_for($u['urole']) . '">عودة</a></div>';
+if ($pcode !== '') echo watermark($pcode);
 
 if ($doc === 'F01') {
     $ref = doc_ref($doc, 'org', $id); $open(DOC_KINDS[$doc], $ref);

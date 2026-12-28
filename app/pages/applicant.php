@@ -10,13 +10,7 @@ if (is_post()) {
     if ($act === 'screen' && in_array($a['status'], ['pending', 'incomplete', 'ineligible', 'eligible', 'assessed'], true)) {
         $to = post('to'); $note = post('note', 500);
         if (in_array($to, ['eligible', 'incomplete', 'ineligible'], true) && ($to === 'eligible' || $note !== '')) {
-            upd('applicants', ['status' => $to, 'screen_note' => $note, 'screened_by' => $u['id'], 'screened_at' => now(), 'updated_at' => now()], 'id=?', [$aid]);
-            $full = tests_done($aid) >= count(TOOLS);
-            $msg = ['eligible' => $full ? 'تأهّل طلبك، ومقاييسك مكتملة. التالي: ترشيحك للفرصة المناسبة.' : 'تأهّل طلبك. أكمل المقاييس الثلاثة لتُرشَّح.', 'incomplete' => 'مطلوب استكمال طلبك: ' . $note, 'ineligible' => 'لم يستوفِ طلبك الشروط: ' . $note][$to];
-            notify((int) $a['user_id'], 'نتيجة فرز طلبك', $msg, url('me'));
-            stage_notify($aid, (string) $a['status'], $to);
-            if ($to === 'eligible') { refresh_applicant($aid, true); if ($full) notify_staff('جاهز للمواءمة والترشيح: ' . $a['name'], 'تأهّل ومقاييسه مكتملة.', $back); }
-            audit('screen', 'applicant', $aid, $to);
+            screen_apply($a, $to, $note, $u);
             flash('سُجّلت نتيجة الفرز وأُبلغ المتقدم.');
         } else flash('اكتب السبب عند طلب الاستكمال أو عدم الاستيفاء.', 'err');
     } elseif ($act === 'adopt') {
@@ -63,6 +57,8 @@ $files = files_of('applicant', $aid);
 $org = $a['source_org_id'] ? row('SELECT id, name FROM orgs WHERE id=?', [$a['source_org_id']]) : null;
 page_head($a['name']);
 echo '<div class="card"><div class="rowflex">' . app_badge($a['status']) . ($a['track'] === 'direct' ? badge('ترشيح الجمعية مباشرة') : badge('ترشح فردي')) . '<span class="right muted sm">سُجّل ' . fmt_date($a['created_at']) . '</span></div>';
+$ints = rows('SELECT i.*, g.name AS gname, o.title FROM interests i JOIN orgs g ON g.id=i.org_id LEFT JOIN opportunities o ON o.id=i.opp_id WHERE i.applicant_id=? ORDER BY i.id DESC', [$aid]);
+if ($ints) { echo '<div class="card"><h2>جمعيات أبدت اهتمامها به</h2><ul class="list">'; foreach ($ints as $i) echo '<li><span class="row"><span class="t">' . h($i['gname']) . '</span><span class="m">' . h(($i['title'] ? 'للفرصة: ' . $i['title'] . ' · ' : '') . fmt_date($i['created_at'], true) . ($i['note'] !== '' ? ' · ' . $i['note'] : '')) . '</span></span></li>'; echo '</ul><p class="hint">الاهتمام طلب من الجمعية، وليس ترشيحًا. الترشيح يصدر من صفحة المواءمة.</p></div>'; }
 echo kv(['الجوال' => $a['mobile'], 'البريد' => $a['email'], 'الجنس' => $a['gender'], 'العمر' => age_of($a['birth']) . ' سنة', 'الجنسية' => $a['nationality'], 'مكان السكن' => $a['place'], 'المؤهل' => $a['qual'], 'التخصص' => $a['major'], 'الجهة التعليمية' => $a['school'], 'سنة التخرج' => $a['grad_year'] ? (string) $a['grad_year'] : '', 'المعدل' => (float) $a['gpa'] > 0 ? (float) $a['gpa'] . ' من ' . (int) $a['gpa_scale'] : '', 'سنوات الخبرة' => (string) (int) $a['exp_years'], 'الخبرات' => $a['exp_text'], 'المهارات' => $a['skills'], 'المجالات المرغوبة' => implode('، ', prefs_of($a)), 'التأمينات الاجتماعية' => $a['gosi'] ? 'مسجل' : 'غير مسجل', 'سجل تجاري' => $a['cr'] ? 'يملك' : 'لا يملك', 'دعم سابق من هدف (تدريب أو دراسة)' => $a['hadaf'] ? 'نعم' : 'لا', 'جدارات' => $a['jadarat'] ? 'مسجل' : 'غير مسجل بعد', 'الجمعية المرشِّحة' => $org['name'] ?? '', 'الدفعة' => $a['cohort'], 'ملاحظة الفرز' => $a['screen_note']]);
 $wa = wa_link($a['mobile'], 'السلام عليكم ' . $a['name'] . '، معكم فريق ' . setting('site_name') . '. لديك إجراء ينتظرك: ' . base_url() . 'index.php?p=me');
 echo '<div class="acts"><a class="btn sm ghost" href="tel:' . h($a['mobile']) . '">اتصال</a>' . ($wa ? '<a class="btn sm ghost" href="' . h($wa) . '" target="_blank" rel="noopener">واتساب</a>' : '') . '<a class="btn sm ghost" target="_blank" rel="noopener" href="' . url('print', ['doc' => 'F02', 'id' => $aid]) . '">نموذج التسجيل</a>' . ($hide ? '' : '<a class="btn sm ghost" target="_blank" rel="noopener" href="' . url('print', ['doc' => 'R01', 'id' => $aid]) . '">تقرير الملف المهني</a>') . '<a class="btn sm ghost" target="_blank" rel="noopener" href="' . url('print', ['doc' => 'L02', 'id' => $aid]) . '">خطاب إحالة</a></div></div>';

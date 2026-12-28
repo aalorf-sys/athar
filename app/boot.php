@@ -4,7 +4,7 @@
  */
 declare(strict_types=1);
 
-const ATHAR_VERSION = '1.3.0';
+const ATHAR_VERSION = '1.4.0';
 define('ROOT', dirname(__DIR__));
 date_default_timezone_set('Asia/Riyadh');
 mb_internal_encoding('UTF-8');
@@ -161,7 +161,10 @@ function home_for(string $role): string {
 }
 function client_ip(): string { return substr((string) ($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45); }
 function audit(string $action, string $entity = '', int $id = 0, string $detail = ''): void {
-    ins('audit', ['user_id' => (int) (me()['id'] ?? 0), 'action' => $action, 'entity' => $entity, 'entity_id' => $id, 'detail' => mb_substr($detail, 0, 500), 'ip' => client_ip(), 'created_at' => now()]);
+    $r = ['user_id' => (int) (me()['id'] ?? 0), 'action' => $action, 'entity' => $entity, 'entity_id' => $id, 'detail' => mb_substr($detail, 0, 500), 'ip' => client_ip(), 'created_at' => now()];
+    $r['prev'] = (string) val('SELECT hash FROM audit ORDER BY id DESC LIMIT 1'); $r['hash'] = audit_hash($r['prev'], $r);
+    ins('audit', $r);
+    if (empty($GLOBALS['anchoring'])) { $GLOBALS['anchoring'] = true; audit_anchor(); $GLOBALS['anchoring'] = false; }
 }
 function notify(int $uid, string $title, string $body = '', string $link = ''): void {
     if ($uid <= 0) return;
@@ -177,6 +180,7 @@ function notify_staff(string $title, string $body = '', string $link = ''): void
 function send_mail(string $to, string $subject, string $body): bool {
     $from = setting('mail_from');
     if ($from === '' || !filter_var($to, FILTER_VALIDATE_EMAIL)) return false;
+    if (!empty($GLOBALS['mail_defer'])) { mail_queue($to, $subject, $body, (int) $GLOBALS['mail_defer'][0], (int) $GLOBALS['mail_defer'][1]); return true; }
     $name = '=?UTF-8?B?' . base64_encode(setting('site_name')) . '?=';
     $headers = "From: $name <$from>\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit";
     return mail_deliver($to, '=?UTF-8?B?' . base64_encode($subject) . '?=', $body, $headers);
@@ -381,13 +385,19 @@ function pager(int $total, int $per, int $page, array $keep): string {
     return $o . '</nav>';
 }
 function csv_out(string $filename, array $head, iterable $rowsIter): void {
+    $code = issue_code(); $o = fopen('php://temp', 'w+');
+    fwrite($o, "\xEF\xBB\xBF");
+    if ($head) $head[0] .= zw_mark($code);  // ختم خفي في أول ترويسة
+    fputcsv($o, $head); $n = 0;
+    foreach ($rowsIter as $r) { $n++; fputcsv($o, array_map(fn($v) => is_string($v) && preg_match('/^[=+\-@]/', $v) ? "'" . $v : $v, array_values($r))); }
+    fputcsv($o, ['معرّف النسخة', $code, 'صدّرها ' . (me()['name'] ?? '') . ' في ' . now()]);
+    rewind($o); $bin = (string) stream_get_contents($o); fclose($o);
+    issue_record($code, 'csv', 'export', 0, $filename, $bin, $n . ' صفًّا');
+    while (ob_get_level()) ob_end_clean();
     header('Content-Type: text/csv; charset=UTF-8');
     header('Content-Disposition: attachment; filename="' . $filename . '"');
-    $o = fopen('php://output', 'w');
-    fwrite($o, "\xEF\xBB\xBF");
-    fputcsv($o, $head);
-    foreach ($rowsIter as $r) fputcsv($o, array_map(fn($v) => is_string($v) && preg_match('/^[=+\-@]/', $v) ? "'" . $v : $v, array_values($r)));
-    exit;
+    header('Content-Length: ' . strlen($bin));
+    echo $bin; exit;
 }
 
 require ROOT . '/app/domain.php';

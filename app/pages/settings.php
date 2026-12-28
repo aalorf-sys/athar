@@ -1,9 +1,9 @@
 <?php
 $u = need('admin');
-$TEXT = ['site_name', 'owner_name', 'program_name', 'signer_name', 'signer_title', 'mail_from', 'smtp_host', 'sup_name', 'sup_title'];
-$AREA = ['places', 'fields', 'criteria', 'privacy', 'partners'];
+$TEXT = ['pool_gender', 'site_name', 'owner_name', 'program_name', 'signer_name', 'signer_title', 'mail_from', 'smtp_host', 'sup_name', 'sup_title'];
+$AREA = ['places', 'fields', 'criteria', 'privacy', 'partners', 'pool_places', 'pool_quals'];
 $NUM = ['w_geo', 'w_qual', 'w_pref', 'w_assess', 'w_skill', 'max_noms', 'sla_screen', 'sla_org', 'sla_consent', 'box_lo', 'box_hi', 'elig_age', 'upload_mb', 'smtp_port'];
-$BOOL = ['elig_saudi', 'elig_gosi', 'elig_cr', 'elig_hadaf', 'mail_on', 'admin_results'];
+$BOOL = ['elig_saudi', 'elig_gosi', 'elig_cr', 'elig_hadaf', 'mail_on', 'admin_results', 'pool_on', 'pool_pre', 'pool_tests'];
 if (is_post() && post('act') === 'test_mail') {
     $to = post('test_to', 120);
     $ok = send_mail($to, 'رسالة تجربة من ' . setting('site_name'), 'وصلتك هذه الرسالة، إذن إعداد البريد في المنصة يعمل.');
@@ -20,6 +20,9 @@ if (is_post()) {
     $im = in_array(post('intake'), ['open', 'closed', 'window'], true) ? post('intake') : 'open'; $i1 = $dt('intake_from'); $i2 = $dt('intake_until');
     if ($im === 'window' && $i1 === '' && $i2 === '') { $im = 'open'; flash('وضع «ضمن فترة محددة» يحتاج تاريخ بداية أو نهاية. أُبقي الاستقبال مفتوحًا.', 'err'); }
     if ($im === 'window' && $i1 !== '' && $i2 !== '' && $i2 <= $i1) { $i2 = ''; flash('تاريخ نهاية الاستقبال يسبق بدايته، فحُذف. أعد إدخاله.', 'err'); }
+    set_setting('pool_name', isset(POOL_NAMES[post('pool_name')]) ? post('pool_name') : 'code');
+    set_setting('link_days', (string) max(1, min(365, (int) ar_digits(post('link_days', 4)) ?: 14)));
+    set_setting('anchor_email', norm_email(post('anchor_email', 150)));
     set_setting('intake', $im); set_setting('intake_from', $i1); set_setting('intake_until', $i2); set_setting('intake_msg', post('intake_msg', 300));
     if (post('smtp_pass', 200) !== '') set_setting('smtp_pass', post('smtp_pass', 200)); // الحقل الفارغ يُبقي المحفوظ
     $r = save_upload('logo', 'logo', 'setting', 1);
@@ -50,11 +53,19 @@ echo '<div class="card"><h2>المُهَل بالأيام</h2><div class="grid g
 echo '<div class="card"><h2>شبكة المربعات التسعة</h2><div class="grid g2">' . $n('box_lo', 'بداية المستوى المتوسط', 'ما دونه منخفض.') . $n('box_hi', 'بداية المستوى المرتفع') . '</div></div>';
 $ist = intake_state();
 echo '<div class="card"><h2>استقبال طلبات التسجيل</h2><p class="hint">الحالة الآن: <b>' . ($ist['open'] ? 'مفتوح' : 'متوقف') . '</b>' . ($ist['msg'] !== '' ? ' · ' . h($ist['msg']) : '') . ' · توقيت الخادم: ' . date('Y/m/d H:i') . ' (الرياض)</p>'
-    . f_select('intake', 'وضع الاستقبال', ['open' => 'مفتوح دائمًا', 'closed' => 'متوقف حتى إشعار آخر', 'window' => 'ضمن فترة محددة'], setting('intake'))
+    . f_select('intake', 'وضع الاستقبال', ['open' => 'مفتوح دائمًا', 'closed' => 'متوقف حتى إشعار آخر', 'window' => 'ضمن فترة محددة'], setting('intake'), ['noblank' => true])
     . '<div class="grid g2">' . f_input('intake_from', 'يبدأ الاستقبال في', setting('intake_from'), ['type' => 'datetime-local', 'hint' => 'يُستخدم مع «ضمن فترة محددة». اتركه فارغًا ليبدأ فورًا.']) . f_input('intake_until', 'ينتهي الاستقبال في', setting('intake_until'), ['type' => 'datetime-local', 'hint' => 'اتركه فارغًا ليبقى مفتوحًا بلا نهاية.']) . '</div>'
     . f_input('intake_msg', 'رسالة تظهر للزائر عند التوقف', setting('intake_msg'), ['hint' => 'اختيارية. إن تُركت فارغة ظهرت رسالة المنصة الافتراضية.'])
     . '<p class="hint">الإيقاف يمنع التسجيل الجديد وإرسال الطلبات غير المكتملة. من طُلب منه استكمال بياناته يستكملها، ومن أرسل طلبه يتابع مقاييسه ومراحله. لا يشمل الوظائف الشاغرة، فلكل إعلان تاريخ إغلاقه.</p></div>';
 echo '<div class="card"><h2>نتائج المقاييس قبل الفرز</h2>' . $b('admin_results', 'يرى مدير المنصة نتائج المقاييس وتقريرها قبل قرار الفرز (في الفرز المتقدم والتصدير)') . '<p class="hint">المنسق القائم بالفرز لا يراها قبل قراره في كل الأحوال، حتى لا تؤثر في الفرز.</p></div>';
+$pn = count(pool_rows());
+echo '<div class="card"><h2>عرض المستوفين على الجمعيات</h2><p class="hint">تظهر لكل الجمعيات المعتمدة قائمة بالمتقدمين المطابقين للشروط أدناه، ببيانات مهنية فقط: المؤهل والتخصص والسكن والجنس والعمر والخبرة والمهارات والرغبات. لا يظهر الجوال ولا البريد ولا المرفقات ولا تاريخ الميلاد. الجمعية تبدي اهتمامها، والترشيح يبقى من فريق البرنامج.' . (setting('pool_on') === '1' ? ' <b>يظهر الآن ' . $pn . ' متقدمًا.</b>' : '') . '</p>'
+    . $b('pool_on', 'فعّل عرض المستوفين على الجمعيات') . $b('pool_pre', 'يشمل مَن لم يُفرز بعدُ إن طابقت إجاباته شروط الأهلية (قبل الفرز)') . $b('pool_tests', 'مَن أتمّ المقاييس الثلاثة فقط')
+    . f_select('pool_name', 'ما يظهر من الاسم', POOL_NAMES, setting('pool_name'), ['noblank' => true])
+    . f_area('pool_places', 'حصر العرض في أماكن سكن', setting('pool_places'), ['rows' => 2, 'hint' => 'مكان في كل سطر. اتركه فارغًا لكل الأماكن.']) . f_area('pool_quals', 'حصر العرض في مؤهلات', setting('pool_quals'), ['rows' => 2, 'hint' => 'مؤهل في كل سطر كما في القائمة: ' . implode('، ', QUALS) . '. فارغ لكل المؤهلات.'])
+    . f_select('pool_gender', 'حصر العرض في جنس', ['ذكر' => 'ذكر', 'أنثى' => 'أنثى'], setting('pool_gender'))
+    . '<div class="flash">قبل التفعيل: إشعار الخصوصية الذي وافق عليه المتقدمون يجب أن ينص على عرض بياناتهم المهنية على الجمعيات. راجع نصه أسفل هذه الصفحة، واعرض الأمر على مختص في حماية البيانات الشخصية.</div></div>';
+echo '<div class="card"><h2>حماية النسخ المصدَّرة</h2>' . $n('link_days', 'مدة صلاحية روابط ملف التصدير بالأيام') . f_input('anchor_email', 'بريد خارجي يستقبل بصمة سجل التدقيق يوميًّا', setting('anchor_email'), ['type' => 'email', 'hint' => 'بريد لا يملكه من يدير الخادم. يحتاج تفعيل البريد.']) . '<p class="hint">سجل النسخ وأداة التحقق من ملف متداول في: المزيد ← سجل النسخ والتحقق.</p></div>';
 echo '<div class="card"><h2>شروط الأهلية</h2>' . $b('elig_saudi', 'سعودي الجنسية') . $b('elig_gosi', 'غير مسجل في التأمينات الاجتماعية') . $b('elig_cr', 'لا يملك سجلًا تجاريًا') . $b('elig_hadaf', 'لم يسبق دعمه من هدف في تدريب أو دراسة (تمهير لا يمنع)') . $n('elig_age', 'أدنى عمر', '0 لإلغاء الشرط.') . '</div>';
 echo '<div class="card"><h2>المرفقات والبريد</h2>' . $n('upload_mb', 'أقصى حجم للمرفق بالميغابايت') . $b('mail_on', 'إرسال الإشعارات بالبريد أيضًا') . f_input('mail_from', 'بريد المرسل', setting('mail_from'), ['type' => 'email', 'hint' => 'صندوق على نطاق المنصة، مع ضبط سجلي SPF و DKIM.']) . f_input('smtp_pass', 'كلمة مرور صندوق البريد', '', ['type' => 'password', 'autocomplete' => 'new-password', 'hint' => setting('smtp_pass') !== '' ? 'محفوظة. اتركها فارغة للإبقاء عليها.' : 'تُستخدم للإرسال الموثَّق. بدونها يُرسل الخادم دون توثيق وقد تُصنَّف الرسائل غير مرغوبة.']) . '<div class="grid g2">' . f_input('smtp_host', 'خادم الإرسال SMTP', setting('smtp_host'), ['dir' => 'ltr']) . $n('smtp_port', 'المنفذ') . '</div></div>';
 echo '<div class="card"><h2>إشعار الخصوصية</h2>' . f_area('privacy', 'النص الذي يوافق عليه المتقدم', setting('privacy'), ['rows' => 6]) . '</div>';

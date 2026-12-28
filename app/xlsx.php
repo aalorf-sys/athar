@@ -21,7 +21,7 @@ function xlsx_cell(string $ref, $v, int $style = 0): string {
     return '<c r="' . $ref . '" t="inlineStr"' . ($style ? ' s="' . $style . '"' : '') . '><is><t xml:space="preserve">' . xlsx_esc($v) . '</t></is></c>';
 }
 /** $sheets: قائمة من ['name' => , 'head' => [], 'rows' => iterable, 'widths' => [], 'freeze' => عدد الأعمدة المثبتة, 'fill' => [فهارس أعمدة التعبئة], 'valid' => ['من' => عمود, 'إلى' => عمود]] */
-function xlsx_build(array $sheets): string {
+function xlsx_build(array $sheets, string $code = ''): string {
     $tmp = tempnam(sys_get_temp_dir(), 'xl'); $z = new ZipArchive(); $z->open($tmp, ZipArchive::OVERWRITE);
     $ct = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>';
     $wb = ''; $rel = '';
@@ -32,7 +32,7 @@ function xlsx_build(array $sheets): string {
         $x .= '<pane ' . ($fz ? 'xSplit="' . $fz . '" ' : '') . 'ySplit="1" topLeftCell="' . xlsx_col($fz) . '2" activePane="' . ($fz ? 'bottomRight' : 'bottomLeft') . '" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="18"/><cols>';
         foreach ($head as $c => $_) $x .= '<col min="' . ($c + 1) . '" max="' . ($c + 1) . '" width="' . (float) ($sh['widths'][$c] ?? 16) . '" customWidth="1"/>';
         $x .= '</cols><sheetData><row r="1" ht="34" customHeight="1">';
-        foreach ($head as $c => $h) $x .= xlsx_cell(xlsx_col($c) . '1', (string) $h, isset($fill[$c]) ? 6 : 1);
+        foreach ($head as $c => $h) $x .= xlsx_cell(xlsx_col($c) . '1', (string) $h . ($c === 0 && $code !== '' ? zw_mark($code) : ''), isset($fill[$c]) ? 6 : 1);
         $x .= '</row>'; $r = 1;
         foreach ($sh['rows'] as $row) {
             $r++; $x .= '<row r="' . $r . '">';
@@ -49,10 +49,11 @@ function xlsx_build(array $sheets): string {
         $rel .= '<Relationship Id="rId' . $n . '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' . $n . '.xml"/>';
     }
     $k = count($sheets) + 1;
-    $z->addFromString('[Content_Types].xml', $ct . '</Types>');
-    $z->addFromString('_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>');
+    $z->addFromString('_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>' . ($code !== '' ? '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/>' : '') . '</Relationships>');
+    if ($code !== '') { $z->addFromString('docProps/core.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:identifier>' . $code . '</dc:identifier><dc:description>' . $code . '</dc:description><dcterms:created xsi:type="dcterms:W3CDTF">' . gmdate('Y-m-d\\TH:i:s\\Z') . '</dcterms:created></cp:coreProperties>'); $ct .= '<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>'; }
     $z->addFromString('xl/workbook.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView/></bookViews><sheets>' . $wb . '</sheets><calcPr fullCalcOnLoad="1"/></workbook>');
     $z->addFromString('xl/_rels/workbook.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' . $rel . '<Relationship Id="rId' . $k . '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>');
+    $z->addFromString('[Content_Types].xml', $ct . '</Types>');
     $side = '<left style="thin"><color rgb="FFD9D5C7"/></left><right style="thin"><color rgb="FFD9D5C7"/></right><top style="thin"><color rgb="FFD9D5C7"/></top><bottom style="thin"><color rgb="FFD9D5C7"/></bottom><diagonal/>';
     $z->addFromString('xl/styles.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
         . '<fonts count="3"><font><sz val="11"/><name val="Arial"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Arial"/></font><font><u/><sz val="11"/><color rgb="FF1F5FA8"/><name val="Arial"/></font></fonts>'
@@ -70,8 +71,9 @@ function xlsx_build(array $sheets): string {
     $z->close(); $bin = file_get_contents($tmp); unlink($tmp);
     return $bin;
 }
-function xlsx_out(string $filename, array $sheets): void {
-    $bin = xlsx_build($sheets);
+function xlsx_out(string $filename, array $sheets, string $code = '', string $detail = ''): void {
+    $bin = xlsx_build($sheets, $code);
+    if ($code !== '') issue_record($code, 'xlsx', 'export', 0, $filename, $bin, $detail);
     while (ob_get_level()) ob_end_clean();
     header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     header("Content-Disposition: attachment; filename=\"export.xlsx\"; filename*=UTF-8''" . rawurlencode($filename));

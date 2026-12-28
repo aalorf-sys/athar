@@ -12,8 +12,10 @@ if ($u['urole'] !== 'applicant' && is_post() && post('act') === 'mail') {
     go(url('applicant', ['id' => $aid]));
 }
 require_once ROOT . '/app/report.php';
-$pdf = report_pdf($a);
-audit('print', 'applicant', $aid, 'R05');
+$code = $u['urole'] === 'applicant' ? '' : issue_code();
+$pdf = report_pdf($a, $code);
+if ($code !== '') issue_record($code, 'pdf', 'applicant', $aid, 'athar-report-' . $aid . '.pdf', $pdf, 'R05');
+audit('print', 'applicant', $aid, 'R05' . ($code !== '' ? ' ' . $code : ''));
 while (ob_get_level()) ob_end_clean();
 header('Content-Type: application/pdf');
 header('Content-Disposition: inline; filename="athar-report-' . $aid . '.pdf"');

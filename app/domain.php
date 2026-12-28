@@ -34,6 +34,7 @@ const TOOLS = [
 
 const DEFAULTS = [
     'site_name' => 'منصة أثر',
+    'pool_on' => '0', 'pool_pre' => '0', 'pool_tests' => '0', 'pool_places' => '', 'pool_quals' => '', 'pool_gender' => '', 'pool_name' => 'code', 'pool_contact' => '0', 'link_days' => '14', 'anchor_email' => '', 'anchor_day' => '',
     'intake' => 'open', 'intake_from' => '', 'intake_until' => '', 'intake_msg' => '', 'admin_results' => '1',
     'owner_name' => 'مؤسسة المجمع للخدمة المجتمعية بمحافظة عيون الجواء',
     'program_name' => 'برنامج التدريب المبتدئ بالتوظيف',
@@ -70,7 +71,11 @@ function schema(): array {
         'assess_results' => 'id PK, applicant_id INT, tool S20, taken_at S19, scores TEXT, top S20, source S20, raw_hash S64, adopted INT, pinned INT, ident_email S150, ident_name S150, ident_mobile S15, match_how S20, review INT, created_at S19, meta TEXT',
         'assess_drafts' => 'id PK, applicant_id INT, tool S20, answers TEXT, secs INT, started_at S19, updated_at S19',
         'notifications' => 'id PK, user_id INT, title S200, body TEXT, link S255, is_read INT, created_at S19',
-        'audit' => 'id PK, user_id INT, action S60, entity S40, entity_id INT, detail TEXT, ip S45, created_at S19',
+        'audit' => 'id PK, user_id INT, action S60, entity S40, entity_id INT, detail TEXT, ip S45, created_at S19, prev S64, hash S64',
+        'issues' => 'id PK, code S20, kind S20, user_id INT, org_id INT, entity S40, entity_id INT, filename S200, sha256 S64, size INT, detail TEXT, ip S45, created_at S19',
+        'interests' => 'id PK, org_id INT, applicant_id INT, opp_id INT, note TEXT, user_id INT, created_at S19',
+        'mailq' => 'id PK, mto S150, subject S200, body TEXT, batch_id INT, tries INT, send_after S19, sent_at S19, created_at S19',
+        'batches' => 'id PK, user_id INT, action S20, note TEXT, items TEXT, n INT, undone_at S19, created_at S19',
         'settings' => 'id PK, k S80, v TEXT',
         'attempts' => 'id PK, ident S150, ip S45, ok INT, created_at S19',
         'jobs' => 'id PK, org_id INT, title S150, occupation S150, ctype S20, field S80, place S80, work_mode S40, hours S150, duration S100, seats INT, min_qual S30, exp_years INT, skills TEXT, tasks TEXT, benefits TEXT, pay S100, terms TEXT, closes_at S10, nodisc_at S19, status S20, created_at S19, published_at S19',
@@ -79,7 +84,7 @@ function schema(): array {
     ];
 }
 const INDEXES = [
-    'users' => ['mobile', 'email'], 'applicants' => ['user_id', 'status', 'email', 'mobile', 'name_norm'], 'files' => ['owner_id'],
+    'users' => ['mobile', 'email'], 'applicants' => ['user_id', 'status', 'email', 'mobile', 'name_norm'], 'files' => ['owner_id'], 'issues' => ['code', 'sha256'], 'interests' => ['org_id', 'applicant_id'], 'mailq' => ['sent_at'],
     'opportunities' => ['org_id', 'status'], 'nominations' => ['applicant_id', 'opp_id', 'org_id', 'status'], 'interviews' => ['nomination_id'],
     'assess_results' => ['applicant_id', 'raw_hash'], 'assess_drafts' => ['applicant_id'], 'notifications' => ['user_id'], 'settings' => ['k'], 'attempts' => ['ident'], 'docs' => ['entity_id'], 'jobs' => ['org_id', 'status'], 'job_apps' => ['job_id', 'org_id', 'ref'],
 ];
@@ -516,3 +521,4 @@ require __DIR__ . '/tests.php';
 require __DIR__ . '/jobs.php';
 require __DIR__ . '/xlsx.php';
 require __DIR__ . '/xport.php';
+require __DIR__ . '/secure.php';
