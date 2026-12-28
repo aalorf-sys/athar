@@ -34,7 +34,7 @@ const TOOLS = [
 
 const DEFAULTS = [
     'site_name' => 'منصة أثر',
-    'pool_on' => '0', 'pool_pre' => '0', 'pool_tests' => '0', 'pool_places' => '', 'pool_quals' => '', 'pool_gender' => '', 'pool_name' => 'code', 'pool_contact' => '0', 'link_days' => '14', 'anchor_email' => '', 'anchor_day' => '',
+    'pool_on' => '0', 'pool_pre' => '0', 'pool_tests' => '0', 'pool_places' => '', 'pool_quals' => '', 'pool_gender' => '', 'pool_name' => 'code', 'pool_contact' => '0', 'pool_cap' => '30', 'link_days' => '14', 'anchor_email' => '', 'anchor_day' => '',
     'intake' => 'open', 'intake_from' => '', 'intake_until' => '', 'intake_msg' => '', 'admin_results' => '1',
     'owner_name' => 'مؤسسة المجمع للخدمة المجتمعية بمحافظة عيون الجواء',
     'program_name' => 'برنامج التدريب المبتدئ بالتوظيف',
@@ -74,6 +74,7 @@ function schema(): array {
         'audit' => 'id PK, user_id INT, action S60, entity S40, entity_id INT, detail TEXT, ip S45, created_at S19, prev S64, hash S64',
         'issues' => 'id PK, code S20, kind S20, user_id INT, org_id INT, entity S40, entity_id INT, filename S200, sha256 S64, size INT, detail TEXT, ip S45, created_at S19',
         'interests' => 'id PK, org_id INT, applicant_id INT, opp_id INT, note TEXT, user_id INT, created_at S19',
+        'reveals' => 'id PK, org_id INT, applicant_id INT, user_id INT, created_at S19',
         'mailq' => 'id PK, mto S150, subject S200, body TEXT, batch_id INT, tries INT, send_after S19, sent_at S19, created_at S19',
         'batches' => 'id PK, user_id INT, action S20, note TEXT, items TEXT, n INT, undone_at S19, created_at S19',
         'settings' => 'id PK, k S80, v TEXT',
@@ -84,7 +85,7 @@ function schema(): array {
     ];
 }
 const INDEXES = [
-    'users' => ['mobile', 'email'], 'applicants' => ['user_id', 'status', 'email', 'mobile', 'name_norm'], 'files' => ['owner_id'], 'issues' => ['code', 'sha256'], 'interests' => ['org_id', 'applicant_id'], 'mailq' => ['sent_at'],
+    'users' => ['mobile', 'email'], 'applicants' => ['user_id', 'status', 'email', 'mobile', 'name_norm'], 'files' => ['owner_id'], 'issues' => ['code', 'sha256'], 'interests' => ['org_id', 'applicant_id'], 'reveals' => ['org_id', 'applicant_id'], 'mailq' => ['sent_at'],
     'opportunities' => ['org_id', 'status'], 'nominations' => ['applicant_id', 'opp_id', 'org_id', 'status'], 'interviews' => ['nomination_id'],
     'assess_results' => ['applicant_id', 'raw_hash'], 'assess_drafts' => ['applicant_id'], 'notifications' => ['user_id'], 'settings' => ['k'], 'attempts' => ['ident'], 'docs' => ['entity_id'], 'jobs' => ['org_id', 'status'], 'job_apps' => ['job_id', 'org_id', 'ref'],
 ];

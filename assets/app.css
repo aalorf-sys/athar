@@ -272,3 +272,5 @@ details.card > summary{cursor:pointer;line-height:1.9}
 .xp-undo{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .xp-names{margin:8px 0;padding-inline-start:22px;line-height:1.9}
 code.sha{font-size:.8rem;word-break:break-all}
+
+.pool-contact,.pool-reveal{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}

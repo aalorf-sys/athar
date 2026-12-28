@@ -408,6 +408,17 @@ relax(); b8, r = register('جود سالم حمد العنزي', '0522222238', '
 adm.post('index.php?p=settings', {**SET, 'pool_on': '1', 'pool_name': 'first', 'pool_pre': '1', 'pool_gender': 'أنثى'})
 t = org.get('index.php?p=pool').text; check('pool: rule = before screening + females + first name', 'جود · م-' + B8 in t and 'العنزي' not in t and 'قبل الفرز' in t and 'م-' + B2 not in t, re.findall(r'<h2>([^<]+)', t)[:6])
 adm.post('index.php?p=settings', {**SET, 'pool_on': '1', 'pool_tests': '1'}); t = org.get('index.php?p=pool').text; check('pool: tests-complete rule', 'م-' + B2 not in t and 'م-' + A4 in t, re.findall(r'<h2>([^<]+)', t)[:6])
+adm.post('index.php?p=settings', {**SET, 'pool_on': '1', 'pool_pre': '1', 'pool_tests': '1', 'pool_places': 'بريدة'}); t = org.get('index.php?p=pool').text
+check('pool: place + tests rule, contact hidden while option off', 'م-' + A4 in t and 'أظهر الاسم ووسيلة التواصل' not in t and '0522222224' not in t, re.findall(r'<h2>([^<]+)', t)[:6])
+r = org.post('index.php?p=pool', {'act': 'reveal', 'aid': A4}); check('pool: reveal refused while option off', 'غير متاحة' in flash(r) and '0522222224' not in r.text, flash(r))
+adm.post('index.php?p=settings', {**SET, 'pool_on': '1', 'pool_tests': '1', 'pool_contact': '1', 'pool_cap': '1'}); t = org.get('index.php?p=pool').text
+check('pool: reveal button shown, contact still hidden', 'أظهر الاسم ووسيلة التواصل' in t and '0522222224' not in t and 'noura@example.org' not in t)
+r = org.post('index.php?p=pool', {'act': 'reveal', 'aid': A4}); check('pool: reveal shows name, mobile, whatsapp, email', 'نورة سعد محمد القحطاني' in r.text and 'tel:0522222224' in r.text and 'wa.me/966522222224' in r.text and 'mailto:noura@example.org' in r.text)
+check('pool: applicant told who saw the contact', 'جمعية اطّلعت على وسيلة التواصل معك' in a4.get('index.php?p=notif').text and 'جمعية الاختبار الأهلية' in a4.get('index.php?p=notif').text)
+oth = [x for x in re.findall(r'name="aid" value="(\d+)"><input type="hidden" name="pg"', r.text)]
+r = org.post('index.php?p=pool', {'act': 'reveal', 'aid': oth[0]}) if oth else None; check('pool: daily cap enforced', oth and 'بلغتم حد اليوم' in flash(r), oth)
+r = adm.get('index.php?p=applicant&id=' + A4); check('staff sees which org revealed contact', 'جمعيات اطّلعت على وسيلة التواصل معه' in r.text and 'جمعية الاختبار الأهلية' in r.text)
+check('reveal is audited', 'pool_reveal' in adm.get('index.php?p=audit&a=pool_reveal').text)
 adm.post('index.php?p=settings', SET); check('pool: disabled again', org.get('index.php?p=pool').status_code == 404)
 # سجل النسخ: معرّف وبصمة لكل تصدير، وروابط تنتهي، وأداة التحقق
 r = adm.get('index.php?p=xport&x=1'); XB = r.content; z = zipfile.ZipFile(io.BytesIO(XB)); core = z.read('docProps/core.xml').decode(); s1 = z.read('xl/worksheets/sheet1.xml').decode()

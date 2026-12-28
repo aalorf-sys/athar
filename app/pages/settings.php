@@ -2,8 +2,8 @@
 $u = need('admin');
 $TEXT = ['pool_gender', 'site_name', 'owner_name', 'program_name', 'signer_name', 'signer_title', 'mail_from', 'smtp_host', 'sup_name', 'sup_title'];
 $AREA = ['places', 'fields', 'criteria', 'privacy', 'partners', 'pool_places', 'pool_quals'];
-$NUM = ['w_geo', 'w_qual', 'w_pref', 'w_assess', 'w_skill', 'max_noms', 'sla_screen', 'sla_org', 'sla_consent', 'box_lo', 'box_hi', 'elig_age', 'upload_mb', 'smtp_port'];
-$BOOL = ['elig_saudi', 'elig_gosi', 'elig_cr', 'elig_hadaf', 'mail_on', 'admin_results', 'pool_on', 'pool_pre', 'pool_tests'];
+$NUM = ['w_geo', 'w_qual', 'w_pref', 'w_assess', 'w_skill', 'max_noms', 'sla_screen', 'sla_org', 'sla_consent', 'box_lo', 'box_hi', 'elig_age', 'upload_mb', 'smtp_port', 'pool_cap'];
+$BOOL = ['elig_saudi', 'elig_gosi', 'elig_cr', 'elig_hadaf', 'mail_on', 'admin_results', 'pool_on', 'pool_pre', 'pool_tests', 'pool_contact'];
 if (is_post() && post('act') === 'test_mail') {
     $to = post('test_to', 120);
     $ok = send_mail($to, 'رسالة تجربة من ' . setting('site_name'), 'وصلتك هذه الرسالة، إذن إعداد البريد في المنصة يعمل.');
@@ -59,8 +59,9 @@ echo '<div class="card"><h2>استقبال طلبات التسجيل</h2><p clas
     . '<p class="hint">الإيقاف يمنع التسجيل الجديد وإرسال الطلبات غير المكتملة. من طُلب منه استكمال بياناته يستكملها، ومن أرسل طلبه يتابع مقاييسه ومراحله. لا يشمل الوظائف الشاغرة، فلكل إعلان تاريخ إغلاقه.</p></div>';
 echo '<div class="card"><h2>نتائج المقاييس قبل الفرز</h2>' . $b('admin_results', 'يرى مدير المنصة نتائج المقاييس وتقريرها قبل قرار الفرز (في الفرز المتقدم والتصدير)') . '<p class="hint">المنسق القائم بالفرز لا يراها قبل قراره في كل الأحوال، حتى لا تؤثر في الفرز.</p></div>';
 $pn = count(pool_rows());
-echo '<div class="card"><h2>عرض المستوفين على الجمعيات</h2><p class="hint">تظهر لكل الجمعيات المعتمدة قائمة بالمتقدمين المطابقين للشروط أدناه، ببيانات مهنية فقط: المؤهل والتخصص والسكن والجنس والعمر والخبرة والمهارات والرغبات. لا يظهر الجوال ولا البريد ولا المرفقات ولا تاريخ الميلاد. الجمعية تبدي اهتمامها، والترشيح يبقى من فريق البرنامج.' . (setting('pool_on') === '1' ? ' <b>يظهر الآن ' . $pn . ' متقدمًا.</b>' : '') . '</p>'
-    . $b('pool_on', 'فعّل عرض المستوفين على الجمعيات') . $b('pool_pre', 'يشمل مَن لم يُفرز بعدُ إن طابقت إجاباته شروط الأهلية (قبل الفرز)') . $b('pool_tests', 'مَن أتمّ المقاييس الثلاثة فقط')
+echo '<div class="card"><h2>عرض المستوفين على الجمعيات</h2><p class="hint">تظهر لكل الجمعيات المعتمدة قائمة بالمتقدمين المطابقين للشروط أدناه، ببيانات مهنية فقط: المؤهل والتخصص والسكن والجنس والعمر والخبرة والمهارات والرغبات. لا تظهر المرفقات ولا تاريخ الميلاد، ولا يظهر الجوال والبريد إلا إن فعّلت خيار التواصل أدناه. الجمعية تبدي اهتمامها، والترشيح يبقى من فريق البرنامج.' . (setting('pool_on') === '1' ? ' <b>يظهر الآن ' . $pn . ' متقدمًا.</b>' : '') . '</p>'
+    . $b('pool_on', 'فعّل عرض المستوفين على الجمعيات') . $b('pool_pre', 'يشمل مَن لم يُفرز بعدُ إن طابقت إجاباته شروط الأهلية (قبل الفرز)') . $b('pool_tests', 'مَن أتمّ المقاييس الثلاثة فقط') . $b('pool_contact', 'تستطيع الجمعية إظهار الاسم ووسيلة التواصل (الجوال والبريد) لمن تختاره')
+    . $n('pool_cap', 'أقصى عدد متقدمين تُظهر الجمعية وسائل تواصلهم في اليوم', 'يمنع نسخ القائمة كلها دفعة واحدة. كل إظهار يُسجَّل باسم المستخدم، ويُبلَّغ به المتقدم.')
     . f_select('pool_name', 'ما يظهر من الاسم', POOL_NAMES, setting('pool_name'), ['noblank' => true])
     . f_area('pool_places', 'حصر العرض في أماكن سكن', setting('pool_places'), ['rows' => 2, 'hint' => 'مكان في كل سطر. اتركه فارغًا لكل الأماكن.']) . f_area('pool_quals', 'حصر العرض في مؤهلات', setting('pool_quals'), ['rows' => 2, 'hint' => 'مؤهل في كل سطر كما في القائمة: ' . implode('، ', QUALS) . '. فارغ لكل المؤهلات.'])
     . f_select('pool_gender', 'حصر العرض في جنس', ['ذكر' => 'ذكر', 'أنثى' => 'أنثى'], setting('pool_gender'))
