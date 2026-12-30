@@ -318,3 +318,11 @@ code.sha{font-size:.8rem;word-break:break-all}
 
 .pc{scroll-margin-top:76px}
 .pc-on{box-shadow:0 0 0 3px var(--gold)}
+
+.pool-find{margin:14px 0 10px}
+.pool-find label{display:block;font-weight:600;font-size:.92rem;margin-bottom:6px}
+.pool-find div{display:flex;gap:8px}
+.pool-find input{flex:1 1 auto;min-width:0;padding:11px 14px;border:1.5px solid var(--line);border-radius:12px;font:inherit;background:#fff}
+.pool-find input:focus-visible{outline:3px solid var(--gold);outline-offset:1px}
+.pool-find .btn{flex:none}
+.pool-clear{display:inline-block;margin-top:8px;font-size:.9rem}

@@ -8,7 +8,7 @@ $all = pool_rows(); $byId = []; foreach ($all as $a) $byId[(int) $a['id']] = $a;
 $opps = rows("SELECT id, title FROM opportunities WHERE org_id=? AND status='open' ORDER BY id DESC", [$u['org_id']]);
 $mine = array_flip(array_map('intval', array_column(rows('SELECT applicant_id FROM interests WHERE org_id=?', [$u['org_id']]), 'applicant_id')));
 
-$QK = ['pl', 'qual', 'gender', 'pref', 'major', 'skill', 'fit', 'fit1', 'age1', 'age2', 'exp1', 'gpa1', 'no', 'only', 'sort', 'pg'];
+$QK = ['pl', 'qual', 'gender', 'pref', 'major', 'skill', 'fit', 'fit1', 'age1', 'age2', 'exp1', 'gpa1', 'no', 'q', 'only', 'sort', 'pg'];
 $here = array_filter(array_combine($QK, array_map(fn($k) => get($k, 80), $QK)), 'strlen');
 $backTo = fn(int $aid = 0) => url('pool', $here + ($aid ? ['show' => $aid] : [])) . ($aid ? '#a' . $aid : '');
 if (is_post() && post('act') === 'interest') {
@@ -52,10 +52,16 @@ const POOL_SORTS = ['new' => 'الأحدث تسجيلًا', 'fit' => 'الأعل
 $num = fn(string $k): ?int => get($k, 4) === '' ? null : max(0, (int) ar_digits(get($k, 4)));
 $fp = get('pl', 80); $fq = get('qual', 30); $fg = get('gender', 10); $ff = get('pref', 80); $fm = get('major', 60); $fs = get('skill', 60);
 $fit = in_array(get('fit', 80), $fields, true) ? get('fit', 80) : ''; $fit1 = $num('fit1'); $age1 = $num('age1'); $age2 = $num('age2'); $exp1 = $num('exp1'); $gpa1 = $num('gpa1');
-$no = (int) preg_replace('/\D+/', '', ar_digits(get('no', 12)));
+$qq = trim(get('q', 60)); $no = (int) preg_replace('/\D+/', '', ar_digits(get('no', 12)));
+if ($qq !== '' && preg_match('/^[\s\d٠-٩م\-]+$/u', $qq) && preg_match('/\d/', ar_digits($qq))) { $no = (int) preg_replace('/\D+/', '', ar_digits($qq)); $qq = ''; }
+$qtok = array_values(array_filter(explode(' ', norm_name($qq)), 'strlen')); $fullNames = setting('pool_name') === 'full';
 $only = in_array(get('only'), ['shown', 'mine', 'new'], true) ? get('only') : ''; $sort = isset(POOL_SORTS[get('sort')]) ? get('sort') : ($fit !== '' ? 'fit' : 'new');
-$list = array_values(array_filter($E, function ($d) use ($fp, $fq, $fg, $ff, $fm, $fs, $fit, $fit1, $age1, $age2, $exp1, $gpa1, $only, $shown, $mine, $no) {
+$list = array_values(array_filter($E, function ($d) use ($fp, $fq, $fg, $ff, $fm, $fs, $fit, $fit1, $age1, $age2, $exp1, $gpa1, $only, $shown, $mine, $no, $qtok, $fullNames) {
     $a = $d['a']; $id = (int) $a['id'];
+    if ($qtok) {  // البحث بالاسم يطابق من يظهر اسمه للجمعية فقط: الكل إن كانت الأسماء معروضة، وإلا من أُظهرت بياناتهم
+        if (!$fullNames && !isset($shown[$id])) return false;
+        foreach ($qtok as $tk) if (mb_strpos((string) $a['name_norm'], $tk) === false) return false;
+    }
     return ($no === 0 || $id === $no) && ($fp === '' || $a['place'] === $fp) && ($fq === '' || $a['qual'] === $fq) && ($fg === '' || $a['gender'] === $fg)
         && ($ff === '' || mb_strpos((string) $a['prefs'], $ff) !== false) && ($fm === '' || mb_stripos((string) $a['major'], $fm) !== false) && ($fs === '' || mb_stripos((string) $a['skills'], $fs) !== false)
         && ($age1 === null || $d['age'] >= $age1) && ($age2 === null || $d['age'] <= $age2) && ($exp1 === null || (int) $a['exp_years'] >= $exp1) && ($gpa1 === null || ($d['gpa'] !== null && $d['gpa'] >= $gpa1))
@@ -66,7 +72,7 @@ usort($list, fn($x, $y) => (match ($sort) {
     'fit' => ($y['fits'][$fit] ?? -1) <=> ($x['fits'][$fit] ?? -1), 'gpa' => ($y['gpa'] ?? -1) <=> ($x['gpa'] ?? -1), 'qual' => $y['qi'] <=> $x['qi'] ?: ($y['gpa'] ?? -1) <=> ($x['gpa'] ?? -1),
     'exp' => $y['a']['exp_years'] <=> $x['a']['exp_years'], 'age' => $x['age'] <=> $y['age'], default => 0,
 }) ?: $y['a']['id'] <=> $x['a']['id']);
-$keep = array_filter(['pl' => $fp, 'qual' => $fq, 'gender' => $fg, 'pref' => $ff, 'major' => $fm, 'skill' => $fs, 'fit' => $fit, 'fit1' => $fit1 === null ? '' : (string) $fit1, 'age1' => $age1 === null ? '' : (string) $age1, 'age2' => $age2 === null ? '' : (string) $age2, 'exp1' => $exp1 === null ? '' : (string) $exp1, 'gpa1' => $gpa1 === null ? '' : (string) $gpa1, 'no' => $no ? (string) $no : '', 'only' => $only, 'sort' => $sort === 'new' ? '' : $sort], 'strlen');
+$keep = array_filter(['pl' => $fp, 'qual' => $fq, 'gender' => $fg, 'pref' => $ff, 'major' => $fm, 'skill' => $fs, 'fit' => $fit, 'fit1' => $fit1 === null ? '' : (string) $fit1, 'age1' => $age1 === null ? '' : (string) $age1, 'age2' => $age2 === null ? '' : (string) $age2, 'exp1' => $exp1 === null ? '' : (string) $exp1, 'gpa1' => $gpa1 === null ? '' : (string) $gpa1, 'no' => $no ? (string) $no : '', 'q' => $qq, 'only' => $only, 'sort' => $sort === 'new' ? '' : $sort], 'strlen');
 $per = 30; $pg = max(1, (int) get('pg')); $total = count($list); $show = (int) get('show'); $pinned = false;
 if ($show) { $at = array_search($show, array_map(fn($d) => (int) $d['a']['id'], $list), true); if ($at !== false) $pg = intdiv($at, $per) + 1; }
 $page = array_slice($list, ($pg - 1) * $per, $per);
@@ -78,8 +84,8 @@ echo '<p class="hint">بيانات مهنية لغرض التوظيف في ال�
 $opt = fn(string $k, string $lab, array $vals, string $cur, array $labels = []) => '<label class="fld"><span>' . h($lab) . '</span><select name="' . $k . '"><option value="">الكل</option>' . implode('', array_map(fn($v) => '<option value="' . h($v) . '"' . ($cur === $v ? ' selected' : '') . '>' . h($labels[$v] ?? $v) . '</option>', $vals)) . '</select></label>';
 $uniq = fn(string $c) => array_values(array_unique(array_filter(array_column($all, $c), 'strlen')));
 $nin = fn(string $k, string $lab, ?int $v) => f_input($k, $lab, $v === null ? '' : (string) $v, ['inputmode' => 'numeric', 'id' => 'pf_' . $k]);
-$nf = count(array_diff_key($keep, ['sort' => 1, 'no' => 1]));
-echo '<form method="get" class="filters"><input type="hidden" name="p" value="pool"><input type="search" name="no" inputmode="numeric" value="' . ($no ? $no : '') . '" placeholder="رقم المتقدم، مثل 145" aria-label="رقم المتقدم"><button class="btn sm">ابحث بالرقم</button></form>';
+$nf = count(array_diff_key($keep, ['sort' => 1, 'no' => 1, 'q' => 1]));
+echo '<form method="get" class="pool-find"><input type="hidden" name="p" value="pool"><label for="pq">ابحث عن متقدم</label><div><input id="pq" type="search" name="q" value="' . h($qq !== '' ? $qq : ($no ? (string) $no : '')) . '" placeholder="' . ($fullNames ? 'الاسم أو جزء منه، أو رقم المتقدم' : 'رقم المتقدم، أو اسم من أظهرتم بياناته') . '" autocomplete="off"><button class="btn">ابحث</button></div>' . ($qq !== '' || $no ? '<a class="pool-clear" href="' . h(url('pool', array_diff_key($keep, ['q' => 1, 'no' => 1]))) . '">امسح البحث واعرض الجميع</a>' : '') . '</form>';
 echo '<form method="get" class="xp-form"><input type="hidden" name="p" value="pool"><details class="card"' . ($nf ? ' open' : '') . '><summary><b>التصفية والترتيب</b> <span class="hint">' . ($nf ? $nf . ' شروط مطبّقة' : 'اضغط لتحديد شروطك') . '</span></summary>';
 echo '<h3>المجال الذي تبحثون له</h3><div class="grid">' . $opt('fit', 'المجال الوظيفي', $fields, $fit) . $nin('fit1', 'أدنى توافق (0 إلى 100)', $fit1) . '</div><p class="hint">اختيار المجال يرتّب المتقدمين بحسب توافق مقاييسهم المهنية معه، الأعلى أولًا.</p>';
 echo '<h3>المؤهل والخبرة</h3><div class="grid">' . $opt('qual', 'المؤهل', $uniq('qual'), $fq) . f_input('major', 'التخصص يحوي', $fm, ['id' => 'pf_major']) . $nin('gpa1', 'المعدل % من', $gpa1) . $nin('exp1', 'سنوات الخبرة من', $exp1) . f_input('skill', 'مهارة بعينها', $fs, ['id' => 'pf_skill']) . $opt('pref', 'من رغباته', $fields, $ff) . '</div>';
