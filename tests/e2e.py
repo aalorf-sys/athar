@@ -433,6 +433,20 @@ ofid = re.search(r'p=file&(?:amp;)?id=(\d+)', adm.get('index.php?p=applicant&id=
 check('org cannot open files or report of applicants it did not reveal', org.get('index.php?p=file&id=' + ofid).status_code == 403 and org.get('index.php?p=report&id=' + A2).status_code == 403)
 t = org.get('index.php?p=pool&no=' + A4).text; check('pool: search by applicant number', t.count('<article class="card pc" id="a') == 1 and 'م-' + A4 in t and 'ابحث بالرقم' in t, t.count('<article'))
 check('pool: unknown number -> empty', 'لا متقدمين مطابقين' in org.get('index.php?p=pool&no=99999').text)
+# الإظهار وإبداء الاهتمام يحفظان التصفية والصفحة، وتبقى البطاقة ظاهرة
+adm.post('index.php?p=settings', {**SET, 'pool_on': '1', 'pool_contact': '1', 'pool_cap': '30'})
+t0 = org.get('index.php?p=pool&gender=ذكر&sort=gpa').text; ids0 = re.findall(r'name="act" value="reveal"><input type="hidden" name="aid" value="(\d+)"', t0)
+act0 = re.search(r'<form method="post" action="([^"]+)" class="pool-reveal">', t0)
+check('reveal form posts back to the filtered view', act0 and 'gender=' in act0.group(1) and 'sort=gpa' in act0.group(1), act0 and act0.group(1))
+if ids0 and act0:
+    r = org.post(act0.group(1).replace('&amp;', '&'), {'act': 'reveal', 'aid': ids0[0]})
+    check('after reveal: filter kept, card shown open and highlighted', 'gender=' in r.url and 'sort=gpa' in r.url and 'show=' + ids0[0] in r.url and r.url.endswith('#a' + ids0[0]) and 'ظهرت بيانات المتقدم' in flash(r) and re.search(r'<article class="card pc pc-on" id="a' + ids0[0] + r'">.*?pool-contact', r.text, re.S) is not None and 'أنثى' not in ''.join(re.findall(r'<p class="pc-sub">([^<]+)', r.text)), r.url)
+ids1 = re.findall(r'name="act" value="reveal"><input type="hidden" name="aid" value="(\d+)"', org.get('index.php?p=pool&only=new').text)
+if ids1:
+    r = org.post('index.php?p=pool&only=new', {'act': 'reveal', 'aid': ids1[0]})
+    check('after reveal under "not handled yet" filter: card stays pinned with its data', 'only=new' in r.url and re.search(r'<article class="card pc pc-on" id="a' + ids1[0] + r'">.*?pool-contact', r.text, re.S) is not None and 'خرجت من تصفيتكم' in r.text, r.url)
+    r = org.post('index.php?p=pool&only=shown&sort=gpa', {'act': 'interest', 'aid': ids1[0], 'opp': '0', 'note': ''})
+    check('after interest: filter kept and card targeted', 'only=shown' in r.url and 'sort=gpa' in r.url and r.url.endswith('#a' + ids1[0]) and 'سُجّل اهتمامكم' in flash(r), r.url)
 check('reveal is audited', 'pool_reveal' in adm.get('index.php?p=audit&a=pool_reveal').text)
 r = adm.post('index.php?p=settings', {**SET, 'pool_on': '1', 'pool_tests': '1'}); check('settings explain the pool count by reason', 'لماذا هذا العدد؟' in r.text and 'يظهرون للجمعيات الآن' in r.text and 'المطابقون لحصر السكن والمؤهل والجنس' in r.text and ('لم يتمّوا المقاييس الثلاثة' in r.text or 'خيار «قبل الفرز» مطفأ' in r.text), re.findall(r'<dt>([^<]+)</dt><dd>(\d+)', r.text)[-8:])
 adm.post('index.php?p=settings', SET); check('pool: disabled again', org.get('index.php?p=pool').status_code == 404)

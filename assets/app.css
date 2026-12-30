@@ -315,3 +315,6 @@ code.sha{font-size:.8rem;word-break:break-all}
 .pc > details > summary{display:inline-flex;list-style:none}
 .pc > details[open] > summary{margin-bottom:10px}
 .pc > :last-child{margin-bottom:14px}
+
+.pc{scroll-margin-top:76px}
+.pc-on{box-shadow:0 0 0 3px var(--gold)}
