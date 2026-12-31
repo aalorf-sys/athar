@@ -47,9 +47,10 @@ function report_link(string $field, array $an): string {
 }
 
 function report_pdf(array $a, string $code = ''): string {
-    $res = adopted_results((int) $a['id']);
+    $res = $a['_res'] ?? adopted_results((int) $a['id']);  // _res و _entity و _org: تقرير مشارك برابط الجمعية الخاص لا متقدم للبرنامج
     $g = guidance($res); $an = $g['an'];
-    $ref = doc_ref('R05', 'applicant', (int) $a['id']);
+    if (isset($a['_org'])) $g['develop'] = array_map(fn($x) => str_starts_with($x, 'ناقش هذه النتائج مع فريق البرنامج') ? 'ناقش هذه النتائج مع مسؤولك في الجمعية، واستثمرها في اختيار المهام التي تناسبك.' : $x, $g['develop']);
+    $ref = doc_ref('R05', $a['_entity'] ?? 'applicant', (int) $a['id']);
     $GREEN = [47, 107, 90]; $DEEP = [30, 72, 61]; $GOLD = [216, 180, 108]; $INK = [34, 48, 43]; $MUT = [100, 113, 108]; $SOFT = [228, 240, 235]; $GSOFT = [250, 242, 222]; $LINE = [221, 218, 206]; $PAPER = [247, 246, 240];
     $TONE = ['D' => [201, 86, 78], 'I' => [217, 160, 52], 'S' => [47, 140, 112], 'C' => [70, 124, 190]];
     $QUAD = ['A' => [[54, 104, 168], [231, 238, 247]], 'D' => [[168, 112, 20], [248, 240, 224]], 'B' => [[36, 122, 98], [226, 240, 235]], 'C' => [[178, 70, 70], [248, 232, 232]]];
@@ -198,7 +199,7 @@ function report_pdf(array $a, string $code = ''): string {
     $t($sx, 271.3, 70, setting('sup_name'), 11, true, $GREEN, 'C');
     $t($sx, 278.3, 70, 'التوقيع', 8.2, false, $MUT, 'C');
     $pdf->SetDrawColor($MUT[0], $MUT[1], $MUT[2]); $pdf->SetLineWidth(0.25); $pdf->Line($M + 8, 287.5, $M + 62, 287.5);
-    $t($M, 290.3, 186, setting('owner_name') . ' · ' . setting('program_name') . ' · الرقم ' . $ref . ' · ' . fmt_date(now()), 7.2, false, $MUT, 'C');
+    $t($M, 290.3, 186, setting('owner_name') . ' · ' . ($a['_org'] ?? setting('program_name')) . ' · الرقم ' . $ref . ' · ' . fmt_date(now()), 7.2, false, $MUT, 'C');
     if ($code !== '') {  // نسخة لغير صاحبها: ختم ظاهر متكرر ومعرّف في خصائص الملف
         $pdf->SetKeywords($code); $pdf->SetSubject($code);
         $stamp = $code . '  ' . date('Y/m/d H:i') . '  U' . (int) (me()['id'] ?? 0);

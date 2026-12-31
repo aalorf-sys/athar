@@ -35,7 +35,7 @@ const TOOLS = [
 const DEFAULTS = [
     'site_name' => 'منصة أثر',
     'pool_on' => '0', 'pool_pre' => '0', 'pool_tests' => '0', 'pool_places' => '', 'pool_quals' => '', 'pool_gender' => '', 'pool_name' => 'code', 'pool_contact' => '0', 'pool_cap' => '30', 'link_days' => '14', 'anchor_email' => '', 'anchor_day' => '',
-    'intake' => 'open', 'intake_from' => '', 'intake_until' => '', 'intake_msg' => '', 'admin_results' => '1',
+    'gt_on' => '1', 'intake' => 'open', 'intake_from' => '', 'intake_until' => '', 'intake_msg' => '', 'admin_results' => '1',
     'owner_name' => 'مؤسسة المجمع للخدمة المجتمعية بمحافظة عيون الجواء',
     'program_name' => 'برنامج التدريب المبتدئ بالتوظيف',
     'signer_name' => '', 'signer_title' => 'مدير البرنامج',
@@ -62,7 +62,7 @@ const DEFAULTS = [
 function schema(): array {
     return [
         'users' => 'id PK, urole S20, name S150, mobile S15, email S150, pass S255, org_id INT, applicant_id INT, active INT, last_login S19, created_at S19',
-        'orgs' => 'id PK, name S200, specialty S150, place S80, scope S200, license_no S50, license_end S10, chair_name S150, chair_mobile S15, ceo_name S150, ceo_mobile S15, rec_name S150, rec_email S150, rec_mobile S15, seats INT, academy_seats INT, academy_agreement S20, notes TEXT, ref_code S20, status S20, created_at S19, approved_at S19',
+        'orgs' => 'id PK, name S200, specialty S150, place S80, scope S200, license_no S50, license_end S10, chair_name S150, chair_mobile S15, ceo_name S150, ceo_mobile S15, rec_name S150, rec_email S150, rec_mobile S15, seats INT, academy_seats INT, academy_agreement S20, notes TEXT, ref_code S20, status S20, created_at S19, approved_at S19, gt_key S40, gt_off INT',
         'applicants' => 'id PK, user_id INT, name S150, name_norm S150, gender S10, birth S10, nationality S30, mobile S15, email S150, place S80, qual S30, major S150, school S150, grad_year INT, gpa REAL, gpa_scale INT, exp_years INT, exp_text TEXT, skills TEXT, prefs TEXT, gosi INT, cr INT, hadaf INT, jadarat INT, track S10, source_org_id INT, cohort S40, status S20, screen_note TEXT, screened_by INT, screened_at S19, consent_at S19, submitted_at S19, created_at S19, updated_at S19',
         'files' => 'id PK, owner S20, owner_id INT, kind S20, orig_name S150, disk_name S120, mime S60, size INT, user_id INT, created_at S19',
         'opportunities' => 'id PK, org_id INT, title S150, field S80, seats INT, min_qual S30, majors S255, skills TEXT, tasks TEXT, work_type S40, salary S60, terms TEXT, place S80, section S20, supervisor S150, closes_at S10, status S20, created_at S19',
@@ -81,6 +81,9 @@ function schema(): array {
         'attempts' => 'id PK, ident S150, ip S45, ok INT, created_at S19',
         'jobs' => 'id PK, org_id INT, title S150, occupation S150, ctype S20, field S80, place S80, work_mode S40, hours S150, duration S100, seats INT, min_qual S30, exp_years INT, skills TEXT, tasks TEXT, benefits TEXT, pay S100, terms TEXT, closes_at S10, nodisc_at S19, status S20, created_at S19, published_at S19',
         'job_apps' => 'id PK, job_id INT, org_id INT, ref S20, name S150, mobile S15, email S150, place S80, qual S30, major S150, exp_years INT, about TEXT, status S20, note TEXT, interview_at S16, interview_mode S20, interview_mins INT, interview_place S200, invited_at S19, decided_at S19, user_id INT, consent_at S19, created_at S19, updated_at S19',
+        'gt_people' => 'id PK, org_id INT, name S150, name_norm S150, email S150, kind S20, tok S64, consent_at S19, done_at S19, mailed_at S19, ip S45, created_at S19, updated_at S19',
+        'gt_results' => 'id PK, person_id INT, tool S20, taken_at S19, scores TEXT, top S20, meta TEXT, created_at S19',
+        'gt_drafts' => 'id PK, person_id INT, tool S20, answers TEXT, secs INT, started_at S19, updated_at S19',
         'docs' => 'id PK, kind S40, yr INT, seq INT, ref S60, entity S40, entity_id INT, user_id INT, created_at S19',
     ];
 }
@@ -88,6 +91,7 @@ const INDEXES = [
     'users' => ['mobile', 'email'], 'applicants' => ['user_id', 'status', 'email', 'mobile', 'name_norm'], 'files' => ['owner_id'], 'issues' => ['code', 'sha256'], 'interests' => ['org_id', 'applicant_id'], 'reveals' => ['org_id', 'applicant_id'], 'mailq' => ['sent_at'],
     'opportunities' => ['org_id', 'status'], 'nominations' => ['applicant_id', 'opp_id', 'org_id', 'status'], 'interviews' => ['nomination_id'],
     'assess_results' => ['applicant_id', 'raw_hash'], 'assess_drafts' => ['applicant_id'], 'notifications' => ['user_id'], 'settings' => ['k'], 'attempts' => ['ident'], 'docs' => ['entity_id'], 'jobs' => ['org_id', 'status'], 'job_apps' => ['job_id', 'org_id', 'ref'],
+    'gt_people' => ['org_id', 'tok', 'email'], 'gt_results' => ['person_id'], 'gt_drafts' => ['person_id'], 'orgs' => ['gt_key'],
 ];
 function col_ddl(string $def, bool $mysql): string {
     [$name, $type] = explode(' ', trim($def), 2);
@@ -413,6 +417,7 @@ function housekeeping(): void {
     if (time() - (int) setting('hk_at') < 3600) return;
     set_setting('hk_at', (string) time());
     jobs_housekeeping();
+    gt_housekeeping();
     $lim = [['sent', 'sent_at', (int) setting('sla_org')], ['proposed', 'created_at', (int) setting('sla_consent')]];
     foreach ($lim as [$st, $col, $days]) {
         if ($days <= 0) continue;
@@ -523,3 +528,4 @@ require __DIR__ . '/jobs.php';
 require __DIR__ . '/xlsx.php';
 require __DIR__ . '/xport.php';
 require __DIR__ . '/secure.php';
+require __DIR__ . '/guest.php';

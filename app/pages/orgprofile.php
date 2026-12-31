@@ -19,6 +19,7 @@ echo kv(['رقم الترخيص' => $g['license_no'], 'المقر' => $g['place'
 if ($g['status'] === 'pending') echo '<p class="hint mt">جمعيتكم بانتظار اعتماد مدير المنصة. تُنشر فرصكم بعد الاعتماد.</p>';
 if ($g['status'] === 'approved') {
     $link = base_url() . url('apply', ['ref' => $g['ref_code']]);
+    if (setting('gt_on') === '1') echo '<div class="mt"><b>رابط المقاييس الخاص</b><p class="hint">رابط غير منشور ترسلونه إلى موظف أو متطوع أو متقدم ليؤدي المقاييس الثلاثة دون حساب، وتظهر نتيجته لكم.</p><a class="btn sm ghost" href="' . url('gtests') . '">فتح رابط المقاييس ونتائجه</a></div>';
     echo '<div class="mt"><b>رابط التسجيل الخاص بجمعيتكم</b><p class="hint">من يسجّل منه يُحسب مرشحًا مباشرًا لكم، ويُحال إلى مقابلتكم بعد الفرز دون بث.</p><input readonly value="' . h($link) . '" dir="ltr"></div>';
 }
 echo '</div><form method="post" class="card" enctype="multipart/form-data">' . csrf_field() . '<h2>تحديث البيانات</h2><div class="grid g2">';

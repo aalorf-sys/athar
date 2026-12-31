@@ -4,6 +4,7 @@ $u = need('org');
 $g = row('SELECT * FROM orgs WHERE id=?', [$u['org_id']]);
 $list = rows("SELECT n.*, o.title, a.name, a.qual, a.major, a.place FROM nominations n JOIN opportunities o ON o.id=n.opp_id JOIN applicants a ON a.id=n.applicant_id WHERE n.org_id=? AND n.status NOT IN ('proposed','app_declined','closed') ORDER BY CASE n.status WHEN 'sent' THEN 0 WHEN 'prelim' THEN 1 WHEN 'interview' THEN 2 WHEN 'evaluated' THEN 3 ELSE 4 END, n.id DESC", [$u['org_id']]);
 page_head('المرشحون');
+if (setting('gt_on') === '1' && $g && $g['status'] === 'approved') echo '<p><a class="btn sm ghost" href="' . url('gtests') . '">رابط المقاييس الخاص لموظفيكم ومتطوعيكم</a></p>';
 if (setting('pool_on') === '1' && $g && $g['status'] === 'approved') echo '<p><a class="btn sm ghost" href="' . url('pool') . '">تصفّح المتقدمين المستوفين (' . count(pool_rows()) . ')</a></p>';
 if ($g && $g['status'] !== 'approved') echo '<div class="flash">جمعيتكم ' . h(ORG_STATUS[$g['status']][0]) . '. تصلكم البطاقات بعد اعتمادها ونشر فرصكم.</div>';
 if (!$list) echo '<div class="empty"><h2>لا مرشحين بعد</h2><p>تصلكم هنا بطاقات المرشحين لفرصكم المنشورة.</p><p><a class="btn" href="' . url('opp') . '">إضافة فرصة</a></p></div>';

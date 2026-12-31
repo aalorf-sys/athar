@@ -4,7 +4,7 @@
  */
 declare(strict_types=1);
 
-const ATHAR_VERSION = '1.4.4';
+const ATHAR_VERSION = '1.5.0';
 define('ROOT', dirname(__DIR__));
 date_default_timezone_set('Asia/Riyadh');
 mb_internal_encoding('UTF-8');
@@ -321,7 +321,7 @@ function page_head(string $title, array $o = []): void {
         echo '<nav class="topnav">';
         foreach (nav_items() as [$p, $label]) echo '<a href="' . url($p) . '"' . ($cur === $p ? ' aria-current="page"' : '') . '>' . h($label) . '</a>';
         echo '</nav><a class="who" href="' . url('account') . '" title="حسابي">' . ($n ? '<b class="dot">' . $n . '</b>' : '') . '<span>' . h(mb_strimwidth($u['name'], 0, 22, '…')) . '</span></a>';
-    } elseif (installed()) {
+    } elseif (installed() && empty($o['bare'])) {
         echo '<a class="toplink" href="' . url('jobs') . '"' . (in_array($cur, ['jobs', 'job', 'jobtrack'], true) ? ' aria-current="page"' : '') . '>الفرص الوظيفية</a><a class="btn sm ghost" href="' . url('login') . '">دخول</a>';
     }
     echo '</header><main class="wrap">';

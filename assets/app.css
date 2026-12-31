@@ -95,6 +95,7 @@ legend{font-weight:600;font-size:.93rem;margin-bottom:6px;padding:0}
 .bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden} .bar i{display:block;height:100%;background:var(--pri2);border-radius:4px}
 .scores{display:grid;gap:6px;margin:8px 0 0}
 .scores div{display:grid;grid-template-columns:7.5rem 1fr 3rem;gap:8px;align-items:center;font-size:.86rem}
+.scores .top{position:static;padding:3px 8px;margin:0 -8px;background:var(--pri-soft);color:var(--ink);border-radius:8px;font-weight:700}
 .scores .top .bar i{background:var(--gold)}
 table.tb{border-collapse:collapse;width:100%;font-size:.9rem}
 .tb th,.tb td{text-align:start;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
@@ -326,3 +327,18 @@ code.sha{font-size:.8rem;word-break:break-all}
 .pool-find input:focus-visible{outline:3px solid var(--gold);outline-offset:1px}
 .pool-find .btn{flex:none}
 .pool-clear{display:inline-block;margin-top:8px;font-size:.9rem}
+/* المقاييس برابط خاص */
+.gt-hero h1{font-size:1.5rem;margin:2px 0 8px;color:var(--pri)}
+.gt-by{margin:0;color:var(--mut);font-size:.9rem;font-weight:600}
+.gt-tiles{grid-template-columns:repeat(3,1fr);margin:14px 0 0}
+.gt-tiles .tile{padding:10px 10px} .gt-tiles .tile b{font-size:1.4rem}
+.gt-warn{border-inline-start:4px solid var(--gold);background:var(--gold-soft)}
+.gt-warn h2{color:var(--warn)}
+.gt-notes{margin:0;padding-inline-start:20px;display:grid;gap:8px}
+.gt-notes b{color:var(--ink)}
+.gt-leave{text-align:center;margin:18px 0}
+.lnk{background:none;border:0;padding:6px;font:inherit;font-size:.86rem;color:var(--mut);text-decoration:underline;cursor:pointer}
+.gt-codes{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.gt-msg{margin-top:12px} .gt-msg summary{cursor:pointer;color:var(--mut);font-size:.88rem}
+.gt-msg pre{white-space:pre-wrap;font:inherit;font-size:.9rem;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px;margin:8px 0 0;overflow-wrap:anywhere}
+.pool-find select{flex:0 0 auto;width:auto;max-width:9.5rem;padding:11px 10px;border:1.5px solid var(--line);border-radius:12px;font:inherit;background:#fff}
